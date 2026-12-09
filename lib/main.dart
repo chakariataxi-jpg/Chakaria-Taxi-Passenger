@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -75,29 +74,219 @@ class WelcomePage extends StatelessWidget {
       );
 }
 
-class LoginPage extends StatelessWidget {
+class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
   @override
-  Widget build(BuildContext context) => FormPage(
-        title: 'ফোন লগইন',
-        label: 'মোবাইল নম্বর',
-        button: 'OTP পাঠান',
-        next: const OtpPage(),
-        phone: true,
-      );
+  State<LoginPage> createState() => _LoginPageState();
 }
 
-class OtpPage extends StatelessWidget {
-  const OtpPage({super.key});
+class _LoginPageState extends State<LoginPage> {
+  final phoneController = TextEditingController();
+  bool loading = false;
+
+  Future<void> sendOtp() async {
+    String phone = phoneController.text.trim();
+
+    if (phone.startsWith('0')) {
+      phone = '+88${phone.substring(1)}';
+    } else if (!phone.startsWith('+')) {
+      phone = '+880$phone';
+    }
+
+    if (!RegExp(r'^\+8801[3-9]\d{8}$').hasMatch(phone)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('সঠিক বাংলাদেশি মোবাইল নম্বর দিন')),
+      );
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      await FirebaseAuth.instance.verifyPhoneNumber(
+        phoneNumber: phone,
+        verificationCompleted: (credential) async {
+          await FirebaseAuth.instance.signInWithCredential(credential);
+          if (mounted) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RegisterPage()),
+            );
+          }
+        },
+        verificationFailed: (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(error.message ?? 'OTP পাঠানো যায়নি')),
+            );
+          }
+        },
+        codeSent: (verificationId, resendToken) {
+          if (mounted) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => OtpPage(
+                  verificationId: verificationId,
+                  phoneNumber: phone,
+                ),
+              ),
+            );
+          }
+        },
+        codeAutoRetrievalTimeout: (verificationId) {},
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('সমস্যা হয়েছে: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
 
   @override
-  Widget build(BuildContext context) => FormPage(
-        title: 'OTP যাচাই',
-        label: '৬ সংখ্যার OTP',
-        button: 'যাচাই করুন',
-        next: const RegisterPage(),
+  void dispose() {
+    phoneController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('ফোন লগইন')),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            TextField(
+              controller: phoneController,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'মোবাইল নম্বর',
+                hintText: '01XXXXXXXXX',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: loading ? null : sendOtp,
+              child: loading
+                  ? const CircularProgressIndicator()
+                  : const Text('OTP পাঠান'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class OtpPage extends StatefulWidget {
+  final String verificationId;
+  final String phoneNumber;
+
+  const OtpPage({
+    super.key,
+    required this.verificationId,
+    required this.phoneNumber,
+  });
+
+  @override State<OtpPage> createState() => _OtpPageState();
+}
+
+class _OtpPageState extends State<OtpPage> {
+  final otpController = TextEditingController();
+  bool loading = false;
+
+  Future<void> verifyOtp() async {
+    final smsCode = otpController.text.trim();
+
+    if (!RegExp(r'^\d{6}$').hasMatch(smsCode)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('৬ সংখ্যার OTP লিখুন')),
       );
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      final credential = PhoneAuthProvider.credential(
+        verificationId: widget.verificationId,
+        smsCode: smsCode,
+      );
+
+      await FirebaseAuth.instance.signInWithCredential(credential);
+
+      if (mounted) {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const RegisterPage(),
+          ),
+          (route) => false,
+        );
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.message ?? 'OTP সঠিক নয়'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('সমস্যা হয়েছে: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    otpController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('OTP যাচাই')),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            Text('OTP পাঠানো হয়েছে: ${widget.phoneNumber}'),
+            const SizedBox(height: 18),
+            TextField(
+              controller: otpController,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              decoration: const InputDecoration(
+                labelText: '৬ সংখ্যার OTP',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
+              onPressed: loading ? null : verifyOtp,
+              child: loading
+                  ? const CircularProgressIndicator()
+                  : const Text('যাচাই করুন'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class RegisterPage extends StatelessWidget {
