@@ -89,7 +89,7 @@ class _LoginPageState extends State<LoginPage> {
     String phone = phoneController.text.trim();
 
     if (phone.startsWith('0')) {
-      phone = '+88${phone.substring(1)}';
+      phone = '+880${phone.substring(1)}';
     } else if (!phone.startsWith('+')) {
       phone = '+880$phone';
     }
