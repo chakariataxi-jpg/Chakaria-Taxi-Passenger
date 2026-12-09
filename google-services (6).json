@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "990891977393",
+    "project_id": "chakaria-taxi",
+    "storage_bucket": "chakaria-taxi.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:990891977393:android:103f15306b94dc2cbbd090",
+        "android_client_info": {
+          "package_name": "com.chakariataxi.driver"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAK8Hi8fPbX_C29nBOm-Bw14vrFjkcX988"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:990891977393:android:c450d23bfe4de3edbbd090",
+        "android_client_info": {
+          "package_name": "com.chakariataxi.passenger"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAK8Hi8fPbX_C29nBOm-Bw14vrFjkcX988"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
