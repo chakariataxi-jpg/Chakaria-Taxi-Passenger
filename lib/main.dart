@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -9,6 +10,7 @@ Future<void> main() async {
 }
 
 const green = Color(0xFF168A52);
+final FirebaseFirestore db = FirebaseFirestore.instance;
 
 class ChakariaTaxi extends StatelessWidget {
   const ChakariaTaxi({super.key});
@@ -33,6 +35,16 @@ void openPage(BuildContext context, Widget page) {
     context,
     MaterialPageRoute(builder: (_) => page),
   );
+}
+
+Future<Widget> getPostLoginPage(User user) async {
+  final doc = await db.collection('users').doc(user.uid).get();
+
+  if (doc.exists) {
+    return const HomePage();
+  } else {
+    return const RegisterPage();
+  }
 }
 
 class SplashPage extends StatelessWidget {
@@ -106,15 +118,25 @@ class _LoginPageState extends State<LoginPage> {
     try {
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: phone,
+        
         verificationCompleted: (credential) async {
-          await FirebaseAuth.instance.signInWithCredential(credential);
-          if (mounted) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const RegisterPage()),
-            );
-          }
-        },
+  final result =
+      await FirebaseAuth.instance.signInWithCredential(credential);
+
+  final user = result.user;
+  if (user == null || !mounted) return;
+
+  final page = await getPostLoginPage(user);
+
+  if (!mounted) return;
+
+  Navigator.pushAndRemoveUntil(
+    context,
+    MaterialPageRoute(builder: (_) => page),
+    (route) => false,
+  );
+},
+        
         verificationFailed: (error) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -220,17 +242,22 @@ class _OtpPageState extends State<OtpPage> {
         smsCode: smsCode,
       );
 
-      await FirebaseAuth.instance.signInWithCredential(credential);
+      final result =
+    await FirebaseAuth.instance.signInWithCredential(credential);
 
-      if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(
-            builder: (_) => const RegisterPage(),
-          ),
-          (route) => false,
-        );
-      }
+final user = result.user;
+if (user == null || !mounted) return;
+
+final page = await getPostLoginPage(user);
+
+if (!mounted) return;
+
+Navigator.pushAndRemoveUntil(
+  context,
+  MaterialPageRoute(builder: (_) => page),
+  (route) => false,
+);
+      
     } on FirebaseAuthException catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -289,16 +316,98 @@ class _OtpPageState extends State<OtpPage> {
   }
 }
 
-class RegisterPage extends StatelessWidget {
+class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
 
   @override
-  Widget build(BuildContext context) => FormPage(
-        title: 'রেজিস্ট্রেশন',
-        label: 'আপনার নাম',
-        button: 'পরবর্তী',
-        next: const PermissionPage(),
+  State<RegisterPage> createState() => _RegisterPageState();
+}
+
+class _RegisterPageState extends State<RegisterPage> {
+  final nameController = TextEditingController();
+  bool loading = false;
+
+  Future<void> saveUser() async {
+    final user = FirebaseAuth.instance.currentUser;
+    final name = nameController.text.trim();
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('আগে লগইন করুন')),
       );
+      return;
+    }
+
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('আপনার নাম লিখুন')),
+      );
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      await db.collection('users').doc(user.uid).set({
+        'name': name,
+        'phone': user.phoneNumber ?? '',
+        'createdAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      if (!mounted) return;
+
+      openPage(context, const PermissionPage());
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('তথ্য সেভ হয়নি: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('রেজিস্ট্রেশন'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                labelText: 'আপনার নাম',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: loading ? null : saveUser,
+                child: Text(
+                  loading ? 'সেভ হচ্ছে...' : 'পরবর্তী',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class PermissionPage extends StatelessWidget {
@@ -314,8 +423,45 @@ class PermissionPage extends StatelessWidget {
       );
 }
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final fromController = TextEditingController();
+  final toController = TextEditingController();
+
+  void startRide() {
+    final from = fromController.text.trim();
+    final to = toController.text.trim();
+
+    if (from.isEmpty || to.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('বর্তমান অবস্থান ও গন্তব্য লিখুন'),
+        ),
+      );
+      return;
+    }
+
+    openPage(
+      context,
+      LocationPage(
+        pickup: from,
+        destination: to,
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    fromController.dispose();
+    toController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -354,8 +500,9 @@ class HomePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 22),
-          const TextField(
-            decoration: InputDecoration(
+          TextField(
+            controller: fromController,
+            decoration: const InputDecoration(
               labelText: 'বর্তমান অবস্থান',
               prefixIcon: Icon(Icons.my_location),
               border: OutlineInputBorder(),
@@ -364,8 +511,9 @@ class HomePage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          const TextField(
-            decoration: InputDecoration(
+          TextField(
+            controller: toController,
+            decoration: const InputDecoration(
               labelText: 'গন্তব্য',
               prefixIcon: Icon(Icons.location_on),
               border: OutlineInputBorder(),
@@ -375,13 +523,15 @@ class HomePage extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           FilledButton.icon(
-            onPressed: () => openPage(context, const LocationPage()),
+            onPressed: startRide,
             icon: const Icon(Icons.search),
             label: const Text('যাত্রা শুরু করুন'),
           ),
           const SizedBox(height: 25),
-          const Text('অন্যান্য সেবা',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const Text(
+            'অন্যান্য সেবা',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 10),
           MenuTile('রাইড ইতিহাস', Icons.history,
               () => openPage(context, const HistoryPage())),
@@ -398,20 +548,71 @@ class HomePage extends StatelessWidget {
 }
 
 class LocationPage extends StatelessWidget {
-  const LocationPage({super.key});
+  final String pickup;
+  final String destination;
+
+  const LocationPage({
+    super.key,
+    required this.pickup,
+    required this.destination,
+  });
 
   @override
-  Widget build(BuildContext context) => BasicPage(
-        title: 'ম্যাপ ও লোকেশন',
-        message: 'আপনার বর্তমান অবস্থান ও গন্তব্য নিশ্চিত করুন।',
-        icon: Icons.map,
-        button: 'গাড়ি নির্বাচন',
-        next: const VehiclePage(),
-      );
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ম্যাপ ও লোকেশন'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Icon(Icons.map, size: 75, color: green),
+            const SizedBox(height: 25),
+            const Text('আপনার যাত্রার তথ্য',
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 20),
+            ListTile(
+              leading: const Icon(Icons.my_location, color: green),
+              title: const Text('বর্তমান অবস্থান'),
+              subtitle: Text(pickup),
+            ),
+            const Divider(),
+            ListTile(
+              leading: const Icon(Icons.location_on, color: Colors.red),
+              title: const Text('গন্তব্য'),
+              subtitle: Text(destination),
+            ),
+            const Spacer(),
+            FilledButton(
+              onPressed: () => openPage(
+                context,
+                VehiclePage(
+                  pickup: pickup,
+                  destination: destination,
+                ),
+              ),
+              child: const Text('গাড়ি নির্বাচন'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class VehiclePage extends StatelessWidget {
-  const VehiclePage({super.key});
+  final String pickup;
+  final String destination;
+
+  const VehiclePage({
+    super.key,
+    required this.pickup,
+    required this.destination,
+  });
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -426,34 +627,84 @@ class VehiclePage extends StatelessWidget {
           ],
         ),
       );
-}
 
-Widget vehicleTile(BuildContext context, String name, IconData icon) {
-  return Card(
-    child: ListTile(
-      leading: Icon(icon, color: green, size: 32),
-      title: Text(name),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => openPage(context, const FarePage()),
-    ),
-  );
+  Widget vehicleTile(BuildContext context, String name, IconData icon) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon, color: green, size: 32),
+        title: Text(name),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => openPage(
+          context,
+          FarePage(
+            pickup: pickup,
+            destination: destination,
+            vehicle: name,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class FarePage extends StatelessWidget {
-  const FarePage({super.key});
+  final String pickup;
+  final String destination;
+  final String vehicle;
+
+  const FarePage({
+    super.key,
+    required this.pickup,
+    required this.destination,
+    required this.vehicle,
+  });
 
   @override
-  Widget build(BuildContext context) => BasicPage(
-        title: 'ভাড়ার বিবরণ',
-        message: 'আপনার যাত্রার আনুমানিক ভাড়া এখানে দেখানো হবে।',
-        icon: Icons.receipt_long,
-        button: 'পেমেন্ট নির্বাচন',
-        next: const PaymentPage(),
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('ভাড়ার বিবরণ')),
+        body: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.receipt_long, size: 65, color: green),
+              const SizedBox(height: 20),
+              Text('বর্তমান অবস্থান: $pickup'),
+              const SizedBox(height: 12),
+              Text('গন্তব্য: $destination'),
+              const SizedBox(height: 12),
+              Text('যানবাহন: $vehicle'),
+              const SizedBox(height: 20),
+              const Text('আনুমানিক ভাড়া পরবর্তীতে যুক্ত করা হবে।'),
+              const Spacer(),
+              FilledButton(
+                onPressed: () => openPage(
+                  context,
+                  PaymentPage(
+                    pickup: pickup,
+                    destination: destination,
+                    vehicle: vehicle,
+                  ),
+                ),
+                child: const Text('পেমেন্ট নির্বাচন'),
+              ),
+            ],
+          ),
+        ),
       );
 }
 
 class PaymentPage extends StatelessWidget {
-  const PaymentPage({super.key});
+  final String pickup;
+  final String destination;
+  final String vehicle;
+
+  const PaymentPage({
+    super.key,
+    required this.pickup,
+    required this.destination,
+    required this.vehicle,
+  });
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -461,36 +712,131 @@ class PaymentPage extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            paymentTile(context, 'নগদ টাকা'),
-            paymentTile(context, 'বিকাশ'),
-            paymentTile(context, 'নগদ'),
+            paymentTile(context, 'Cash'),
+            paymentTile(context, 'bKash'),
+            paymentTile(context, 'Nagad'),
           ],
         ),
       );
+
+  Widget paymentTile(BuildContext context, String name) {
+    return Card(
+      child: ListTile(
+        leading: const Icon(Icons.payment, color: green),
+        title: Text(name),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => openPage(
+          context,
+          BookingPage(
+            pickup: pickup,
+            destination: destination,
+            vehicle: vehicle,
+            payment: name,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-Widget paymentTile(BuildContext context, String name) {
-  return Card(
-    child: ListTile(
-      leading: const Icon(Icons.payment, color: green),
-      title: Text(name),
-      trailing: const Icon(Icons.chevron_right),
-      onTap: () => openPage(context, const BookingPage()),
-    ),
-  );
-}
+class BookingPage extends StatefulWidget {
+  final String pickup;
+  final String destination;
+  final String vehicle;
+  final String payment;
 
-class BookingPage extends StatelessWidget {
-  const BookingPage({super.key});
+  const BookingPage({
+    super.key,
+    required this.pickup,
+    required this.destination,
+    required this.vehicle,
+    required this.payment,
+  });
 
   @override
-  Widget build(BuildContext context) => BasicPage(
-        title: 'বুকিং নিশ্চিতকরণ',
-        message: 'আপনার যাত্রার তথ্য যাচাই করে বুকিং নিশ্চিত করুন।',
-        icon: Icons.check_circle_outline,
-        button: 'বুকিং নিশ্চিত করুন',
-        next: const FindingPage(),
+  State<BookingPage> createState() => _BookingPageState();
+}
+
+class _BookingPageState extends State<BookingPage> {
+  bool loading = false;
+
+  Future<void> confirmBooking() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('আগে লগইন করুন')),
       );
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      await db.collection('bookings').add({
+        'passengerId': user.uid,
+        'pickup': widget.pickup,
+        'destination': widget.destination,
+        'vehicle': widget.vehicle,
+        'payment': widget.payment,
+        'status': 'requested',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      openPage(context, const FindingPage());
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('বুকিং সেভ হয়নি: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('বুকিং নিশ্চিতকরণ'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.check_circle_outline,
+                size: 80,
+                color: green,
+              ),
+              const SizedBox(height: 20),
+              Text('যাত্রা: ${widget.pickup} → ${widget.destination}'),
+              const SizedBox(height: 12),
+              Text('গাড়ি: ${widget.vehicle}'),
+              const SizedBox(height: 12),
+              Text('পেমেন্ট: ${widget.payment}'),
+              const SizedBox(height: 25),
+              ElevatedButton(
+                onPressed: loading ? null : confirmBooking,
+                child: Text(
+                  loading ? 'অপেক্ষা করুন...' : 'বুকিং নিশ্চিত করুন',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class FindingPage extends StatelessWidget {
@@ -562,55 +908,425 @@ class HistoryPage extends StatelessWidget {
   const HistoryPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const BasicPage(
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      return const BasicPage(
         title: 'রাইড ইতিহাস',
-        message: 'আপনার আগের যাত্রাগুলো এখানে দেখা যাবে।',
+        message: 'ইতিহাস দেখতে আগে লগইন করুন।',
         icon: Icons.history,
       );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('রাইড ইতিহাস'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: db
+            .collection('bookings')
+            .where('passengerId', isEqualTo: user.uid)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('রাইড ইতিহাস লোড করা যায়নি।'),
+            );
+          }
+
+          final rides = snapshot.data?.docs ?? [];
+
+          if (rides.isEmpty) {
+            return const Center(
+              child: Text('এখনো কোনো রাইড বুকিং নেই।'),
+            );
+          }
+
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: rides.length,
+            itemBuilder: (context, index) {
+              final ride =
+                  rides[rides.length - 1 - index].data()
+                      as Map<String, dynamic>;
+
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${ride['pickup'] ?? ''} → ${ride['destination'] ?? ''}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text('গাড়ি: ${ride['vehicle'] ?? ''}'),
+                      Text('পেমেন্ট: ${ride['payment'] ?? ''}'),
+                      Text('অবস্থা: ${ride['status'] ?? ''}'),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
 }
 
 class PaymentsPage extends StatelessWidget {
   const PaymentsPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const BasicPage(
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      return const BasicPage(
         title: 'পেমেন্ট',
-        message: 'আপনার পেমেন্টের তথ্য এখানে থাকবে।',
+        message: 'পেমেন্ট দেখতে আগে লগইন করুন।',
         icon: Icons.account_balance_wallet,
       );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('পেমেন্ট ইতিহাস'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: db
+            .collection('bookings')
+            .where('passengerId', isEqualTo: user.uid)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('পেমেন্টের তথ্য লোড করা যায়নি।'),
+            );
+          }
+
+          final payments = snapshot.data?.docs ?? [];
+
+          if (payments.isEmpty) {
+            return const Center(
+              child: Text('এখনো কোনো পেমেন্ট তথ্য নেই।'),
+            );
+          }
+
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: payments.length,
+            itemBuilder: (context, index) {
+              final data = payments[index].data()
+                  as Map<String, dynamic>;
+
+              return Card(
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.account_balance_wallet,
+                    color: green,
+                  ),
+                  title: Text(
+                    data['payment'] ?? 'অজানা পেমেন্ট',
+                  ),
+                  subtitle: Text(
+                    '${data['pickup'] ?? ''} → ${data['destination'] ?? ''}',
+                  ),
+                  trailing: Text(
+                    data['status'] ?? '',
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
 }
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
+  Future<void> logout(BuildContext context) async {
+    await FirebaseAuth.instance.signOut();
+
+    if (!context.mounted) return;
+
+    openPage(context, const WelcomePage());
+  }
+
   @override
-  Widget build(BuildContext context) => const BasicPage(
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      return const BasicPage(
         title: 'প্রোফাইল',
-        message: 'আপনার নাম, ফোন নম্বর ও অ্যাকাউন্টের তথ্য।',
+        message: 'প্রোফাইল দেখতে আগে লগইন করুন।',
         icon: Icons.person,
       );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('আমার প্রোফাইল'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: StreamBuilder<DocumentSnapshot>(
+        stream: db.collection('users').doc(user.uid).snapshots(),
+        builder: (context, snapshot) {
+          final data =
+              snapshot.data?.data() as Map<String, dynamic>?;
+
+          return Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              children: [
+                const CircleAvatar(
+                  radius: 45,
+                  backgroundColor: green,
+                  child: Icon(
+                    Icons.person,
+                    size: 50,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 25),
+                ListTile(
+                  leading: const Icon(Icons.person_outline, color: green),
+                  title: const Text('নাম'),
+                  subtitle: Text(data?['name'] ?? 'নাম পাওয়া যায়নি'),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.phone, color: green),
+                  title: const Text('ফোন নম্বর'),
+                  subtitle: Text(data?['phone'] ?? user.phoneNumber ?? ''),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.verified_user, color: green),
+                  title: const Text('অ্যাকাউন্ট'),
+                  subtitle: const Text('লগইন করা আছে'),
+                ),
+                const Spacer(),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => logout(context),
+                    icon: const Icon(Icons.logout),
+                    label: const Text('লগআউট'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.all(15),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
-class SupportPage extends StatelessWidget {
+class SupportPage extends StatefulWidget {
   const SupportPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const BasicPage(
-        title: 'সহায়তা কেন্দ্র',
-        message: 'Chakaria Taxi সহায়তা কেন্দ্রে যোগাযোগ করুন।',
-        icon: Icons.support_agent,
+  State<SupportPage> createState() => _SupportPageState();
+}
+
+class _SupportPageState extends State<SupportPage> {
+  final messageController = TextEditingController();
+  bool loading = false;
+
+  Future<void> sendMessage() async {
+    final user = FirebaseAuth.instance.currentUser;
+    final message = messageController.text.trim();
+
+    if (user == null || message.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('সমস্যার বিবরণ লিখুন')),
       );
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      await db.collection('support').add({
+        'userId': user.uid,
+        'phone': user.phoneNumber ?? '',
+        'message': message,
+        'status': 'new',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      messageController.clear();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('আপনার বার্তা জমা হয়েছে')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('বার্তা পাঠানো যায়নি: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    messageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('সহায়তা কেন্দ্র'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.support_agent,
+              size: 75,
+              color: green,
+            ),
+            const SizedBox(height: 20),
+            const Text(
+              'আপনার সমস্যার কথা লিখুন',
+              style: TextStyle(fontSize: 19),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: messageController,
+              maxLines: 5,
+              decoration: const InputDecoration(
+                hintText: 'আপনার সমস্যা এখানে লিখুন...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: loading ? null : sendMessage,
+                child: Text(
+                  loading ? 'পাঠানো হচ্ছে...' : 'বার্তা পাঠান',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class NotificationsPage extends StatelessWidget {
   const NotificationsPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const BasicPage(
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      return const BasicPage(
         title: 'নোটিফিকেশন',
-        message: 'আপনার গুরুত্বপূর্ণ বার্তা এখানে দেখা যাবে।',
+        message: 'নোটিফিকেশন দেখতে আগে লগইন করুন।',
         icon: Icons.notifications,
       );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('নোটিফিকেশন'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: db
+            .collection('notifications')
+            .where('userId', isEqualTo: user.uid)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('নোটিফিকেশন লোড করা যায়নি।'),
+            );
+          }
+
+          final notices = snapshot.data?.docs ?? [];
+
+          if (notices.isEmpty) {
+            return const Center(
+              child: Text('এখনো কোনো নোটিফিকেশন নেই।'),
+            );
+          }
+
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: notices.length,
+            itemBuilder: (context, index) {
+              final data = notices[index].data()
+                  as Map<String, dynamic>;
+
+              return Card(
+                child: ListTile(
+                  leading: const Icon(
+                    Icons.notifications_active,
+                    color: green,
+                  ),
+                  title: Text(data['title'] ?? 'নতুন নোটিফিকেশন'),
+                  subtitle: Text(data['message'] ?? ''),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
 }
 
 class FormPage extends StatelessWidget {
