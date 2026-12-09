@@ -27,6 +27,33 @@ jobs:
 
       - name: Create Android project
         run: flutter create --platforms=android .
+        
+      - name: Fix MainActivity package
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          package = "com.chakariataxi.passenger"
+          base = Path("android/app/src/main")
+          for ext in ("kt", "java"):
+              for p in base.rglob(f"MainActivity.{ext}"):
+                  s = p.read_text()
+                  s = re.sub(
+                      r"^package\s+[\w.]+",
+                      f"package {package}",
+                      s,
+                      count=1,
+                      flags=re.MULTILINE
+                  )
+                  p.write_text(s)
+                  target = base / "kotlin" / Path(*package.split(".")) / p.name
+                  if ext == "java":
+                      target = base / "java" / Path(*package.split(".")) / p.name
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  if p != target:
+                      p.replace(target)
+          PY
 
       - name: Configure Firebase
         run: |
