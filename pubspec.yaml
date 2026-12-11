@@ -1,3 +1,4 @@
+
 name: chakaria_taxi_passenger
 description: Chakaria Taxi Passenger App
 publish_to: 'none'
@@ -11,9 +12,14 @@ dependencies:
     sdk: flutter
 
   cupertino_icons: ^1.0.8
+
+  # Firebase
   firebase_core: ^4.2.1
   firebase_auth: ^6.1.2
   cloud_firestore: ^6.1.0
+
+  # Google Maps
+  google_maps_flutter: ^2.14.0
 
 dev_dependencies:
   flutter_test:
