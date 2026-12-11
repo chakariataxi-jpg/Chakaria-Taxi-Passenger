@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:geolocator/geolocator.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -434,6 +436,51 @@ class _HomePageState extends State<HomePage> {
   final fromController = TextEditingController();
   final toController = TextEditingController();
 
+    bool gettingLocation = false;
+
+  Future<void> useCurrentLocation() async {
+    setState(() => gettingLocation = true);
+
+    try {
+      bool enabled = await Geolocator.isLocationServiceEnabled();
+
+      if (!enabled) {
+        throw Exception('ফোনের Location/GPS চালু করুন');
+      }
+
+      LocationPermission permission =
+          await Geolocator.checkPermission();
+
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception('লোকেশন অনুমতি দেওয়া হয়নি');
+      }
+
+      Position position = await Geolocator.getCurrentPosition();
+
+      if (!mounted) return;
+
+      fromController.text =
+          'অবস্থান: ${position.latitude}, ${position.longitude}';
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('বর্তমান অবস্থান নেওয়া হয়েছে')),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => gettingLocation = false);
+    }
+  }
+
   void startRide() {
     final from = fromController.text.trim();
     final to = toController.text.trim();
@@ -510,8 +557,24 @@ class _HomePageState extends State<HomePage> {
               fillColor: Colors.white,
             ),
           ),
+                    TextButton.icon(
+            onPressed: gettingLocation ? null : useCurrentLocation,
+            icon: gettingLocation
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location),
+            label: Text(
+              gettingLocation
+                  ? 'অবস্থান নেওয়া হচ্ছে...'
+                  : 'আমার বর্তমান অবস্থান ব্যবহার করুন',
+            ),
+          ),
           const SizedBox(height: 14),
           TextField(
+            controller: toController,
             controller: toController,
             decoration: const InputDecoration(
               labelText: 'গন্তব্য',
