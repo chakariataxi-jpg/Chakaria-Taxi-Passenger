@@ -1,3 +1,4 @@
+
 name: Build Chakaria Taxi Passenger APK
 
 on:
@@ -27,7 +28,7 @@ jobs:
 
       - name: Create Android project
         run: flutter create --platforms=android .
-        
+
       - name: Fix MainActivity package
         run: |
           python3 - <<'PY'
@@ -36,8 +37,9 @@ jobs:
 
           package = "com.chakariataxi.passenger"
           base = Path("android/app/src/main")
+
           for ext in ("kt", "java"):
-              for p in base.rglob(f"MainActivity.{ext}"):
+              for p in list(base.rglob(f"MainActivity.{ext}")):
                   s = p.read_text()
                   s = re.sub(
                       r"^package\s+[\w.]+",
@@ -47,10 +49,13 @@ jobs:
                       flags=re.MULTILINE
                   )
                   p.write_text(s)
+
                   target = base / "kotlin" / Path(*package.split(".")) / p.name
                   if ext == "java":
                       target = base / "java" / Path(*package.split(".")) / p.name
+
                   target.parent.mkdir(parents=True, exist_ok=True)
+
                   if p != target:
                       p.replace(target)
           PY
@@ -58,6 +63,7 @@ jobs:
       - name: Configure Firebase
         run: |
           cp google-services.json android/app/google-services.json
+
           python3 - <<'PY'
           import re
           from pathlib import Path
@@ -67,18 +73,66 @@ jobs:
 
           if p.exists():
               s = p.read_text()
-              s = re.sub(r'namespace\s*=\s*"[^"]+"', f'namespace = "{package}"', s)
-              s = re.sub(r'applicationId\s*=\s*"[^"]+"', f'applicationId = "{package}"', s)
-              s = s.replace("plugins {", 'plugins {\n    id("com.google.gms.google-services") version "4.4.2"', 1)
+              s = re.sub(
+                  r'namespace\s*=\s*"[^"]+"',
+                  f'namespace = "{package}"',
+                  s
+              )
+              s = re.sub(
+                  r'applicationId\s*=\s*"[^"]+"',
+                  f'applicationId = "{package}"',
+                  s
+              )
+              s = s.replace(
+                  "plugins {",
+                  'plugins {\n    id("com.google.gms.google-services") version "4.4.2"',
+                  1
+              )
           else:
               p = Path("android/app/build.gradle")
               s = p.read_text()
-              s = re.sub(r'namespace\s+["\'][^"\']+["\']', f'namespace "{package}"', s)
-              s = re.sub(r'applicationId\s+["\'][^"\']+["\']', f'applicationId "{package}"', s)
-              s = s.replace("plugins {", "plugins {\n    id 'com.google.gms.google-services' version '4.4.2'", 1)
+              s = re.sub(
+                  r'namespace\s+["\'][^"\']+["\']',
+                  f'namespace "{package}"',
+                  s
+              )
+              s = re.sub(
+                  r'applicationId\s+["\'][^"\']+["\']',
+                  f'applicationId "{package}"',
+                  s
+              )
+              s = s.replace(
+                  "plugins {",
+                  "plugins {\n    id 'com.google.gms.google-services' version '4.4.2'",
+                  1
+              )
 
           p.write_text(s)
           PY
+
+      - name: Add GPS Permissions
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+
+          permissions = """
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+          """
+
+          if "android.permission.ACCESS_FINE_LOCATION" not in s:
+              s = s.replace(
+                  "<application",
+                  permissions + "\n    <application",
+                  1
+              )
+
+          p.write_text(s)
+          PY
+
       - name: Add Google Maps API Key
         env:
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
@@ -91,14 +145,19 @@ jobs:
           s = p.read_text()
           key = os.environ["GOOGLE_MAPS_API_KEY"]
 
-          meta = f'<meta-data android:name="com.google.android.geo.API_KEY" android:value="{key}"/>'
+          meta = (
+              '<meta-data android:name="com.google.android.geo.API_KEY" '
+              f'android:value="{key}"/>'
+          )
 
-          s = s.replace("</application>", f"        {meta}\n    </application>")
+          if "com.google.android.geo.API_KEY" not in s:
+              s = s.replace(
+                  "</application>",
+                  f"        {meta}\n    </application>"
+              )
+
           p.write_text(s)
           PY
-
-      - name: Install dependencies
-        run: flutter pub get
 
       - name: Install dependencies
         run: flutter pub get
