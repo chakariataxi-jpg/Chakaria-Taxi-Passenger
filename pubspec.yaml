@@ -21,6 +21,9 @@ dependencies:
   # Google Maps
   google_maps_flutter: ^2.14.0
 
+  # GPS Location
+  geolocator: ^14.0.2
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
