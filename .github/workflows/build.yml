@@ -79,6 +79,26 @@ jobs:
 
           p.write_text(s)
           PY
+      - name: Add Google Maps API Key
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          key = os.environ["GOOGLE_MAPS_API_KEY"]
+
+          meta = f'<meta-data android:name="com.google.android.geo.API_KEY" android:value="{key}"/>'
+
+          s = s.replace("</application>", f"        {meta}\n    </application>")
+          p.write_text(s)
+          PY
+
+      - name: Install dependencies
+        run: flutter pub get
 
       - name: Install dependencies
         run: flutter pub get
