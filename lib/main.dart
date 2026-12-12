@@ -437,6 +437,73 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final fromController = TextEditingController();
   final toController = TextEditingController();
+  final List<String> destinationList = [
+    // চকরিয়া পৌরসভা
+    'চকরিয়া',
+    'চকরিয়া পৌরসভা',
+    'চকরিয়া বাজার',
+    'চকরিয়া বাস টার্মিনাল',
+    'চকরিয়া হাসপাতাল',
+
+    // চকরিয়ার ১৮টি ইউনিয়ন
+    'বদরখালী',
+    'বমু বিলছড়ি',
+    'বড়ইতলী',
+    'ভেওলা মানিকচর',
+    'চিরিঙ্গা',
+    'ঢেমুশিয়া',
+    'ডুলাহাজারা',
+    'ফাঁসিয়াখালী',
+    'হারবাং',
+    'কৈয়ারবিল',
+    'কাকারা',
+    'খুটাখালী',
+    'কোনাখালী',
+    'লক্ষ্যারচর',
+    'পশ্চিম বড় ভেওলা',
+    'পূর্ব বড় ভেওলা',
+    'সাহারবিল',
+    'সুরাজপুর-মানিকপুর',
+
+    // পেকুয়ার ৭টি ইউনিয়ন
+    'পেকুয়া',
+    'পেকুয়া সদর',
+    'রাজাখালী',
+    'টৈটং',
+    'বারবাকিয়া',
+    'মগনামা',
+    'উজানটিয়া',
+    'শিলখালী',
+
+    // পেকুয়ার পরিচিত স্থান
+    'পেকুয়া বাজার',
+    'পেকুয়া হাসপাতাল',
+    'মগনামা ঘাট',
+    'টৈটং বাজার',
+    'রাজাখালী বাজার',
+
+    // চকরিয়ার পরিচিত স্থান
+    'ডুলাহাজারা বঙ্গবন্ধু সাফারি পার্ক',
+    'হারবাং বাজার',
+    'বদরখালী বাজার',
+    'খুটাখালী বাজার',
+    'ফাঁসিয়াখালী বাজার',
+    'চিরিঙ্গা বাজার',
+  ];
+
+  bool showDestinationSuggestions = false;
+
+  List<String> get filteredDestinations {
+    final query = toController.text.trim().toLowerCase();
+
+    if (query.isEmpty) return [];
+
+    return destinationList
+        .where((place) => place.toLowerCase().contains(query))
+        .take(8)
+        .toList();
+  }
+
 
     bool gettingLocation = false;
 
@@ -575,16 +642,63 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 14),
-          TextField(
-            controller: toController,
-            decoration: const InputDecoration(
-              labelText: 'গন্তব্য',
+          
+          Column( 
+           crossAxisAlignment:
+      CrossAxisAlignment.stretch,
+           children: [
+            TextField(
+             controller: toController,
+              onChanged: (value) {
+               setState(() {
+                showDestinationSuggestions =
+                  value.trim().isNotEmpty;
+               });
+              },
+              decoration: const InputDecoration(
+              labelText: 'গন্তব্য লিখুন',
+              hintText: 'যেমন: চকরিয়া বাজার',
               prefixIcon: Icon(Icons.location_on),
               border: OutlineInputBorder(),
               filled: true,
               fillColor: Colors.white,
+             ),
             ),
+
+            if (showDestinationSuggestions &&
+               filteredDestinations.isNotEmpty)
+              Container(
+               margin: const EdgeInsets.only(top: 5),
+               decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: Colors.grey),
+                borderRadius:
+       BorderRadius.circular(10),
+               ),
+               child: Column(
+                children:
+     filteredDestinations.map((place) {
+                 return ListTile(
+                  dense: true,
+                  leading: const Icon(
+                   Icons.location_on,
+                   color: green,
+                  ),
+                  title: Text(place),
+                  onTap: () {
+                   setState(() {
+                    toController.text = place;
+                    showDestinationSuggestions =        
+    false;
+                  });
+                 },
+                );
+              }).toList(),
+             ),
+            ),
+           ],
           ),
+
           const SizedBox(height: 22),
           FilledButton.icon(
             onPressed: startRide,
