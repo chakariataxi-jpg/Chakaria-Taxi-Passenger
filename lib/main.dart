@@ -438,60 +438,296 @@ class _HomePageState extends State<HomePage> {
   final fromController = TextEditingController();
   final toController = TextEditingController();
   final List<String> destinationList = [
-    // চকরিয়া পৌরসভা
-    'চকরিয়া',
-    'চকরিয়া পৌরসভা',
-    'চকরিয়া বাজার',
-    'চকরিয়া বাস টার্মিনাল',
-    'চকরিয়া হাসপাতাল',
+  // =========================
+  // চকরিয়া পৌরসভা ও পরিচিত স্থান
+  // =========================
+  'চকরিয়া',
+  'চকরিয়া পৌরসভা',
+  'চকরিয়া বাজার',
+  'চকরিয়া নতুন বাজার',
+  'চকরিয়া বাস টার্মিনাল',
+  'চকরিয়া হাসপাতাল',
+  'চকরিয়া সরকারি কলেজ',
+  'চকরিয়া রেলস্টেশন',
+  'চিরিঙ্গা',
+  'চিরিঙ্গা বাজার',
+  'দিগর পানখালী',
+  'নির্মাণখালী',
+  'পুরকুকুরিয়া',
+  'খোয়াজ নগর',
 
-    // চকরিয়ার ১৮টি ইউনিয়ন
-    'বদরখালী',
-    'বমু বিলছড়ি',
-    'বড়ইতলী',
-    'ভেওলা মানিকচর',
-    'চিরিঙ্গা',
-    'ঢেমুশিয়া',
-    'ডুলাহাজারা',
-    'ফাঁসিয়াখালী',
-    'হারবাং',
-    'কৈয়ারবিল',
-    'কাকারা',
-    'খুটাখালী',
-    'কোনাখালী',
-    'লক্ষ্যারচর',
-    'পশ্চিম বড় ভেওলা',
-    'পূর্ব বড় ভেওলা',
-    'সাহারবিল',
-    'সুরাজপুর-মানিকপুর',
+  // =========================
+  // চকরিয়ার ইউনিয়ন
+  // =========================
+  'কাইয়ারবিল',
+  'কাকারা',
+  'কোনাখালী',
+  'খুটাখালী',
+  'চিরিঙ্গা ইউনিয়ন',
+  'ডুলাহাজারা',
+  'ঢেমুশিয়া',
+  'পশ্চিম বড় ভেওলা',
+  'ফাঁসিয়াখালী',
+  'বড়ইতলী',
+  'বদরখালী',
+  'বমু বিলছড়ি',
+  'ভেওলা মানিকচর',
+  'সাহারবিল',
+  'সুরাজপুর-মানিকপুর',
+  'হারবাং',
 
-    // পেকুয়ার ৭টি ইউনিয়ন
-    'পেকুয়া',
-    'পেকুয়া সদর',
-    'রাজাখালী',
-    'টৈটং',
-    'বারবাকিয়া',
-    'মগনামা',
-    'উজানটিয়া',
-    'শিলখালী',
+  // =========================
+  // চকরিয়ার গ্রাম ও পাড়া
+  // =========================
+  'মসজিদ পাড়া',
+  'মুসলিম পাড়া',
+  'নাথ পাড়া',
+  'নোয়াপাড়া',
+  'পাহাড়তলী',
+  'পালপাড়া',
+  'পশ্চিম বড়ুয়া পাড়া',
+  'পূর্ব কিল্লার পাড়া',
+  'রসাইঙ্গা পাড়া',
+  'শাবাংঘাটা',
+  'সিকদার পাড়া',
+  'স্টেশন পাড়া',
+  'উত্তর বড়ুয়া পাড়া',
+  'ভিলেজার পাড়া',
+  'বানিয়ারকুম',
+  'বারাইন্যার চর',
+  'ছোট ভেওলা',
+  'চুয়ালিয়া পাড়া',
+  'দিফকুল',
+  'দক্ষিণ খিলছাদক',
+  'হামিদুল্লাহ সিকদার পাড়া',
+  'হাসিমেরকাটা',
+  'ইসলামনগর',
+  'খোজাখালী',
+  'মাছনিয়াকাটা',
+  'মাইজপাড়া',
+  'খরাতি পাড়া',
+  'রসুলাবাদ',
+  'নাপিত পাড়া',
+  'বেথুয়ারকুল',
+  'ছয় নম্বর পাড়া',
+  'দক্ষিণ বাহাদ্দরকাটা',
+  'কোনায়ের জুমপাড়া',
+  'হাজী সিকদার পাড়া',
+  'কৃষ্ণপুর',
+  'খঞ্জনির ঘোনা',
+  'মবিন পাড়া',
+  'পাহাড়িয়া পাড়া',
+  'পুছলা পাড়া',
+  'উত্তর বাহাদ্দরকাটা',
+  'বিবিরখিল',
+  'বানিয়াছড়া',
+  'দেবতলী',
+  'দক্ষিণ বড়ইতলী',
+  'দিংগাকাটা',
+  'ফতেহ আলী সিকদার পাড়া',
+  'গোবিন্দপুর',
+  'হাফালিয়াকাটা',
+  'হিন্দু পাড়া',
+  'কাটাখালী',
+  'কৃষ্ণকাটা',
+  'মাহমুদনগর',
+  'বমুখোলা',
+  'ফাদুখোলা',
+  'নন্দীর বিল',
+  'পাইনাশা বিল',
+  'পশ্চিম পাড়া',
+  'পূর্ব পাড়া',
+  'পুকুরিয়াখালী',
 
-    // পেকুয়ার পরিচিত স্থান
-    'পেকুয়া বাজার',
+  // =========================
+  // পেকুয়া পৌরসভা ও পরিচিত স্থান
+  // =========================
+  'পেকুয়া',
+  'পেকুয়া পৌরসভা',
+  'পেকুয়া সদর',
+  'পেকুয়া বাজার',
+  'পেকুয়া নতুন বাজার',
+  'পেকুয়া হাসপাতাল',
+  'মগনামা ঘাট',
+
+  // =========================
+  // পেকুয়ার ইউনিয়ন
+  // =========================
+  'রাজাখালী',
+  'টৈটং',
+  'বারবাকিয়া',
+  'মগনামা',
+  'উজানটিয়া',
+  'শিলখালী',
+
+  // =========================
+  // পেকুয়ার গ্রাম ও পাড়া
+  // =========================
+  'গোঁয়াখালী',
+  'গোঁয়াখালী বটতলী পাড়া',
+  'গোঁয়াখালী মাতবর পাড়া',
+  'বকসু টৌকিদার পাড়া',
+  'মিঠা বেপারী পাড়া',
+  'সিরাদিয়া',
+  'হরিণা পাড়া',
+  'জালিয়াখালী',
+  'মুরার পাড়া',
+  'নন্দীর পাড়া',
+  'মাইদিয়া',
+  'মাতবর পাড়া',
+  'মিয়াপাড়া',
+  'পূর্ব মেহেরনামা',
+  'পশ্চিম বামাখালী',
+  'পূর্ব বামাখালী',
+  'পূর্ব গোঁয়াখালী',
+  'সাবেকগুন্ডি',
+  'সরকারি ঘোনা',
+  'সাখের খিলঘোনা',
+  'উত্তর মেহেরনামা',
+  'সিকদার পাড়া',
+  'টেকপাড়া',
+  'আমিলা পাড়া',
+  'বকশীঘোনা',
+  'বামুলা পাড়া',
+  'দাশেরঘোনা',
+  'দিলজান পাড়া',
+  'হাজীর পাড়া',
+  'কাঞ্চন পাড়া',
+  'লালজান পাড়া',
+  'মাঝির পাড়া',
+  'মৌলভী পাড়া',
+  'নয়া পাড়া',
+  'পালাকাটা',
+  'রব্বত আলী পাড়া',
+  'রায় বাপের পাড়া',
+  'সুন্দরী পাড়া',
+  'ঠেকঘোনা',
+  'হেদায়েতাবাদ',
+  'কাচারিমোড়া',
+  'মুন্সিমোড়া',
+  'মাজারঘোনা',
+  'পূর্ব বারবাখালী',
+  'পূর্ব কাচারী পাড়া',
+  'সাগুন বাগিচা',
+  'সবুজ পাড়া',
+  'সৈয়দনগর',
+  'কোদাইল্লাদিয়া',
+  'মাগঘোনা',
+  'মরিচাদিয়া',
+  'মটকাভাঙ্গা',
+  'মুহুরী পাড়া',
+  'নাপিতাদিয়া',
+  'পশ্চিমকুল',
+  'পুরান বহদার পাড়া',
+  'পূর্বকুল রাঙ্গিখালী',
+  'রাইতের পাড়া',
+  'সাতঘর পাড়া',
+  'শরৎঘোনা',
+  'সুরদাখালী',
+  'উত্তর নতুনঘোনা',
+  'আনোয়ার আলী মাতবর পাড়া',
+  'আলকদিয়া',
+  'আন্ধারকালী',
+  'বি. চৌকিদার পাড়া',
+  'বালির পাড়া',
+  'বাংলা পাড়া',
+  'বাজার পাড়া',
+  'বটতলী পাড়া',
+  'ছড়িয়াভাঙ্গা',
+  'বোয়ালিয়াঘোনা',
+  'হিরাবনিয়া পাড়া',
+
+  // =========================
+  // বাজার ও অন্যান্য পরিচিত জায়গা
+  // =========================
+  'বারবাকিয়া বাজার',
+  'টৈটং বাজার',
+  'রাজাখালী বাজার',
+  'মগনামা বাজার',
+  'উজানটিয়া বাজার',
+  'শিলখালী বাজার',
+  'বদরখালী বাজার',
+  'হারবাং বাজার',
+  'খুটাখালী বাজার',
+  'ফাঁসিয়াখালী বাজার',
+  'ডুলাহাজারা বঙ্গবন্ধু সাফারি পার্ক',
+  'মালুমঘাট',
+  'মগবাজার',
+  'বাঁশঘাটা বাজার',
+  'শিকলঘাটা বাজার',
+
+   // হাসপাতাল ও স্বাস্থ্যকেন্দ্র
+    'চকরিয়া উপজেলা স্বাস্থ্য কমপ্লেক্স',
+    'চকরিয়া সরকারি হাসপাতাল',
+    'চকরিয়া ১০০ শয্যা হাসপাতাল',
+    'চকরিয়া জেনারেল হাসপাতাল',
+    'চকরিয়া ট্রমা সেন্টার',
+    'মেমোরিয়াল খ্রিস্টান হাসপাতাল',
+    'মালুমঘাট হাসপাতাল',
+    'জমজম হাসপাতাল',
+    'মা শিশু ও জেনারেল হাসপাতাল',
+    'ম্যাক্স হাসপাতাল',
+    'এশিয়ান হাসপাতাল',
+    'ইউনিক হাসপাতাল',
+    'সেন্ট্রাল কেয়ার হাসপাতাল',
+    'চকরিয়া সিটি হাসপাতাল',
+    'আহমদ হাসান মেমোরিয়াল হাসপাতাল',
+    'আছিয়া মেমোরিয়াল হাসপাতাল',
+    'চকরিয়া মেডিকেল সেন্টার',
+    'এ কে এস ডায়াগনস্টিক সেন্টার',
+    'সূর্যের হাসি ক্লিনিক',
+    'পেকুয়া উপজেলা স্বাস্থ্য কমপ্লেক্স',
     'পেকুয়া হাসপাতাল',
-    'মগনামা ঘাট',
-    'টৈটং বাজার',
-    'রাজাখালী বাজার',
 
-    // চকরিয়ার পরিচিত স্থান
-    'ডুলাহাজারা বঙ্গবন্ধু সাফারি পার্ক',
-    'হারবাং বাজার',
-    'বদরখালী বাজার',
-    'খুটাখালী বাজার',
-    'ফাঁসিয়াখালী বাজার',
-    'চিরিঙ্গা বাজার',
-  ];
+    // চকরিয়ার স্কুল ও কলেজ
+    'চকরিয়া সরকারি প্রাথমিক বিদ্যালয়',
+    'চকরিয়া সরকারি উচ্চ বিদ্যালয়',
+    'চকরিয়া কোরক বিদ্যাপীঠ',
+    'চকরিয়া সিটি কলেজ',
+    'চকরিয়া ক্যামব্রিয়ান স্কুল',
+    'আল হেরা ক্যাডেট একাডেমি',
+    'চকরিয়া গ্রামার স্কুল',
+    'হারবাং উচ্চ বিদ্যালয়',
+    'মাইজপাড়া সরকারি প্রাথমিক বিদ্যালয়',
+    'মালুমঘাট খ্রিস্টান স্কুল',
+    'মালুমঘাট আইডিয়াল স্কুল',
+    'মেমোরিয়াল খ্রিস্টান প্রাথমিক বিদ্যালয়',
+    'বদরখালী কলেজ',
+    'ডুলাহাজারা ডিগ্রি কলেজ',
+
+    // পেকুয়ার স্কুল ও কলেজ
+    'পেকুয়া সরকারি মডেল জি এম সি ইনস্টিটিউশন',
+    'পেকুয়া বালিকা উচ্চ বিদ্যালয়',
+    'পেকুয়া মডেল স্কুল',
+    'মেহেরনামা উচ্চ বিদ্যালয়',
+    'মগনামা উচ্চ বিদ্যালয়',
+    'রাজাখালী ফয়জুন্নেছা উচ্চ বিদ্যালয়',
+    'রাজাখালী ইয়ার আলী খান আদর্শ উচ্চ বিদ্যালয়',
+    'শিলখালী উচ্চ বিদ্যালয়',
+    'টইটং উচ্চ বিদ্যালয়',
+    'বারবাকিয়া মডেল উচ্চ বিদ্যালয়',
+    'হোসনে আরা বালিকা উচ্চ বিদ্যালয়',
+    'পূর্ব উজানটিয়া উচ্চ বিদ্যালয়',
+    'উজানটিয়া খান বাহাদুর জুনিয়র স্কুল',
+    'বারবাকিয়া ফাঁসিয়াখালী সরকারি প্রাথমিক বিদ্যালয়',
+
+    // সাধারণ অনুসন্ধানের নাম
+    'সরকারি হাসপাতাল',
+    'বেসরকারি হাসপাতাল',
+    'প্রাইভেট হাসপাতাল',
+    'ক্লিনিক',
+    'ডায়াগনস্টিক সেন্টার',
+    'সরকারি প্রাথমিক বিদ্যালয়',
+    'বেসরকারি প্রাথমিক বিদ্যালয়',
+    'প্রাইমারি স্কুল',
+    'সরকারি হাই স্কুল',
+    'বেসরকারি হাই স্কুল',
+    'উচ্চ বিদ্যালয়',
+    'কলেজ',
+    ]
 
   bool showDestinationSuggestions = false;
+  bool showPickupSuggestions = false;
 
   List<String> get filteredDestinations {
     final query = toController.text.trim().toLowerCase();
@@ -503,8 +739,79 @@ class _HomePageState extends State<HomePage> {
         .take(8)
         .toList();
   }
+  
+  List<String> get filteredPickups {
+  final query = fromController.text.trim().toLowerCase();
 
+  if (query.isEmpty) return [];
 
+  return destinationList
+      .where((place) => place.toLowerCase().contains(query))
+      .take(8)
+      .toList();
+}
+  
+   Widget buildLocationField({
+  required TextEditingController controller,
+  required String label,
+  required String hint,
+  required bool showSuggestions,
+  required List<String> suggestions,
+  required ValueChanged<bool> onSuggestionVisibilityChanged,
+}) {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TextField(
+        controller: controller,
+        onChanged: (value) {
+          onSuggestionVisibilityChanged(
+            value.trim().isNotEmpty,
+          );
+        },
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          prefixIcon: const Icon(Icons.location_on),
+          border: const OutlineInputBorder(),
+          filled: true,
+          fillColor: Colors.white,
+        ),
+      ),
+      if (showSuggestions && suggestions.isNotEmpty)
+        Container(
+          margin: const EdgeInsets.only(top: 5),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            border: Border.all(color: Colors.grey),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            children: suggestions.map((place) {
+              return ListTile(
+                dense: true,
+                leading: const Icon(
+                  Icons.location_on,
+                  color: green,
+                ),
+                title: Text(place),
+                onTap: () {
+                  setState(() {
+                    controller.text = place;
+                    controller.selection =
+                        TextSelection.collapsed(
+                      offset: controller.text.length,
+                    );
+                    onSuggestionVisibilityChanged(false);
+                  });
+                },
+              );
+            }).toList(),
+          ),
+        ),
+    ],
+  );
+}
     bool gettingLocation = false;
 
   Future<void> useCurrentLocation() async {
@@ -616,16 +923,19 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           const SizedBox(height: 22),
-          TextField(
-            controller: fromController,
-            decoration: const InputDecoration(
-              labelText: 'বর্তমান অবস্থান',
-              prefixIcon: Icon(Icons.my_location),
-              border: OutlineInputBorder(),
-              filled: true,
-              fillColor: Colors.white,
-            ),
-          ),
+           buildLocationField(
+           controller: fromController,
+           label: 'বর্তমান অবস্থান',
+           hint: 'গ্রাম, পাড়া, বাজার, হাসপাতাল বা স্কুল লিখুন',
+           showSuggestions: showPickupSuggestions,
+           suggestions: filteredPickups,
+           onSuggestionVisibilityChanged: (value) {
+            setState(() {
+             showPickupSuggestions = value;
+            });
+          },
+         ),
+
                     TextButton.icon(
             onPressed: gettingLocation ? null : useCurrentLocation,
             icon: gettingLocation
@@ -641,62 +951,18 @@ class _HomePageState extends State<HomePage> {
                   : 'আমার বর্তমান অবস্থান ব্যবহার করুন',
             ),
           ),
-          const SizedBox(height: 14),
-          
-          Column( 
-           crossAxisAlignment:
-      CrossAxisAlignment.stretch,
-           children: [
-            TextField(
-             controller: toController,
-              onChanged: (value) {
-               setState(() {
-                showDestinationSuggestions =
-                  value.trim().isNotEmpty;
-               });
-              },
-              decoration: const InputDecoration(
-              labelText: 'গন্তব্য লিখুন',
-              hintText: 'যেমন: চকরিয়া বাজার',
-              prefixIcon: Icon(Icons.location_on),
-              border: OutlineInputBorder(),
-              filled: true,
-              fillColor: Colors.white,
-             ),
-            ),
-
-            if (showDestinationSuggestions &&
-               filteredDestinations.isNotEmpty)
-              Container(
-               margin: const EdgeInsets.only(top: 5),
-               decoration: BoxDecoration(
-                color: Colors.white,
-                border: Border.all(color: Colors.grey),
-                borderRadius:
-       BorderRadius.circular(10),
-               ),
-               child: Column(
-                children:
-     filteredDestinations.map((place) {
-                 return ListTile(
-                  dense: true,
-                  leading: const Icon(
-                   Icons.location_on,
-                   color: green,
-                  ),
-                  title: Text(place),
-                  onTap: () {
-                   setState(() {
-                    toController.text = place;
-                    showDestinationSuggestions =        
-    false;
-                  });
-                 },
-                );
-              }).toList(),
-             ),
-            ),
-           ],
+          const SizedBox(height: 14),   
+          buildLocationField(
+           controller: toController,
+           label: 'গন্তব্য লিখুন',
+           hint: 'গ্রাম, পাড়া, বাজার, হাসপাতাল বা স্কুল লিখুন',
+           showSuggestions: showDestinationSuggestions,
+           suggestions: filteredDestinations,
+           onSuggestionVisibilityChanged: (value) {
+            setState(() {
+             showDestinationSuggestions = value;
+            });
+           },
           ),
 
           const SizedBox(height: 22),
