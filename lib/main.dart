@@ -575,7 +575,6 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 14),
           TextField(
             controller: toController,
-            controller: toController,
             decoration: const InputDecoration(
               labelText: 'গন্তব্য',
               prefixIcon: Icon(Icons.location_on),
