@@ -724,7 +724,7 @@ class _HomePageState extends State<HomePage> {
     'বেসরকারি হাই স্কুল',
     'উচ্চ বিদ্যালয়',
     'কলেজ',
-    ]
+   ];
 
   bool showDestinationSuggestions = false;
   bool showPickupSuggestions = false;
