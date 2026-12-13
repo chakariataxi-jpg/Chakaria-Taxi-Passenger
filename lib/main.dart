@@ -1479,7 +1479,7 @@ class HistoryPage extends StatelessWidget {
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: db
-            .collection('bookings')
+            .collection('booking')
             .where('passengerId', isEqualTo: user.uid)
             .snapshots(),
         builder: (context, snapshot) {
@@ -1561,7 +1561,7 @@ class PaymentsPage extends StatelessWidget {
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: db
-            .collection('bookings')
+            .collection('booking')
             .where('passengerId', isEqualTo: user.uid)
             .snapshots(),
         builder: (context, snapshot) {
