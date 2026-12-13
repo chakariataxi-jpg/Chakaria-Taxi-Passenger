@@ -1412,15 +1412,10 @@ class FindingPage extends StatelessWidget {
         foregroundColor: Colors.white,
       ),
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: db
-            .collection('booking')
-            .doc(bookingId)
-            .snapshots(),
+        stream: db.collection('booking').doc(bookingId).snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
 
           if (snapshot.hasError || !snapshot.hasData) {
@@ -1432,9 +1427,7 @@ class FindingPage extends StatelessWidget {
           final ride = snapshot.data!.data();
 
           if (ride == null) {
-            return const Center(
-              child: Text('বুকিং পাওয়া যায়নি।'),
-            );
+            return const Center(child: Text('বুকিং পাওয়া যায়নি।'));
           }
 
           final status = ride['status'] ?? 'requested';
@@ -1456,42 +1449,116 @@ class FindingPage extends StatelessWidget {
             rideIcon = Icons.cancel;
           }
 
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    rideIcon,
-                    size: 85,
-                    color: green,
+          final showDriver = status == 'accepted' ||
+              status == 'started' ||
+              status == 'completed';
+
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              const SizedBox(height: 20),
+              Icon(rideIcon, size: 85, color: green),
+              const SizedBox(height: 20),
+
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 25),
+
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'যাত্রার বিবরণ',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ListTile(
+                        leading: const Icon(Icons.my_location, color: green),
+                        title: const Text('বর্তমান অবস্থান'),
+                        subtitle: Text(ride['pickup'] ?? ''),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.location_on, color: Colors.red),
+                        title: const Text('গন্তব্য'),
+                        subtitle: Text(ride['destination'] ?? ''),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.directions_car, color: green),
+                        title: const Text('নির্বাচিত গাড়ি'),
+                        subtitle: Text(ride['vehicle'] ?? ''),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 24),
-                  Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              if (showDriver) ...[
+                const SizedBox(height: 16),
+                Card(
+                  color: const Color(0xFFE8F5EC),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'আপনার ড্রাইভারের তথ্য',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                            color: green,
+                          ),
+                        ),
+                        const SizedBox(height: 15),
+                        ListTile(
+                          leading: const Icon(Icons.person, color: green),
+                          title: const Text('ড্রাইভারের নাম'),
+                          subtitle: Text(ride['driverName'] ?? 'তথ্য পাওয়া যায়নি'),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.phone, color: green),
+                          title: const Text('ফোন নম্বর'),
+                          subtitle: Text(ride['driverPhone'] ?? 'তথ্য পাওয়া যায়নি'),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.directions_car, color: green),
+                          title: const Text('গাড়ির ধরন'),
+                          subtitle: Text(ride['vehicleType'] ?? ''),
+                        ),
+                        ListTile(
+                          leading: const Icon(Icons.confirmation_number, color: green),
+                          title: const Text('গাড়ির নম্বর'),
+                          subtitle: Text(ride['vehicleNumber'] ?? 'তথ্য পাওয়া যায়নি'),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 24),
-                  Text('যাত্রা শুরু: ${ride['pickup'] ?? ''}'),
-                  const SizedBox(height: 10),
-                  Text('গন্তব্য: ${ride['destination'] ?? ''}'),
-                  const SizedBox(height: 10),
-                  Text('গাড়ি: ${ride['vehicle'] ?? ''}'),
-                  const SizedBox(height: 30),
-                  ElevatedButton(
-                    onPressed: () {
-                      openPage(context, const HistoryPage());
-                    },
-                    child: const Text('রাইড ইতিহাস'),
-                  ),
-                ],
+                ),
+              ],
+
+              const SizedBox(height: 20),
+
+              FilledButton.icon(
+                onPressed: () {
+                  openPage(context, const HistoryPage());
+                },
+                icon: const Icon(Icons.history),
+                label: const Text('রাইড ইতিহাস'),
               ),
-            ),
+            ],
           );
         },
       ),
