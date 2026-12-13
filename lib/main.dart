@@ -1325,7 +1325,7 @@ class _BookingPageState extends State<BookingPage> {
     setState(() => loading = true);
 
     try {
-      await db.collection('bookings').add({
+      await db.collection('booking').add({
         'passengerId': user.uid,
         'pickup': widget.pickup,
         'destination': widget.destination,
