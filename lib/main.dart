@@ -1579,18 +1579,171 @@ class CompletePage extends StatelessWidget {
       );
 }
 
-class RatingPage extends StatelessWidget {
-  const RatingPage({super.key});
+class RatingPage extends StatefulWidget {
+  final String? bookingId;
+
+  const RatingPage({
+    super.key,
+    this.bookingId,
+  });
 
   @override
-  Widget build(BuildContext context) => BasicPage(
-        title: 'ড্রাইভার রেটিং',
-        message: 'আপনার অভিজ্ঞতা অনুযায়ী রেটিং দিন।',
-        icon: Icons.star,
-        button: 'রাইড ইতিহাস',
-        next: const HistoryPage(),
-      );
+  State<RatingPage> createState() => _RatingPageState();
 }
+
+class _RatingPageState extends State<RatingPage> {
+  int selectedRating = 0;
+  final reviewController = TextEditingController();
+  bool saving = false;
+
+  Future<void> submitRating() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null || widget.bookingId == null) return;
+
+    if (selectedRating == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('১ থেকে ৫ স্টার নির্বাচন করুন')),
+      );
+      return;
+    }
+
+    setState(() => saving = true);
+
+    try {
+      final ref = db.collection('booking').doc(widget.bookingId);
+      final doc = await ref.get();
+      final data = doc.data();
+
+      if (data == null ||
+          data['passengerId'] != user.uid ||
+          data['status'] != 'completed') {
+        throw Exception('এই বুকিংয়ে রেটিং দেওয়া যাবে না');
+      }
+
+      if (data['rated'] == true) {
+        throw Exception('এই বুকিংয়ে আগেই রেটিং দেওয়া হয়েছে');
+      }
+
+      await ref.update({
+        'rating': selectedRating,
+        'review': reviewController.text.trim(),
+        'rated': true,
+        'ratedAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('আপনার রেটিং জমা হয়েছে। ধন্যবাদ!')),
+      );
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const HistoryPage()),
+        (route) => route.isFirst,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('রেটিং জমা হয়নি: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    reviewController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.bookingId == null) {
+      return const BasicPage(
+        title: 'ড্রাইভার রেটিং',
+        message: 'রেটিং দেওয়ার জন্য বুকিংয়ের তথ্য প্রয়োজন।',
+        icon: Icons.star,
+        next: HistoryPage(),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ড্রাইভার রেটিং'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            const Icon(Icons.star, size: 75, color: green),
+            const SizedBox(height: 15),
+            const Text(
+              'আপনার অভিজ্ঞতা কেমন ছিল?',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 20),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(5, (index) {
+                return IconButton(
+                  onPressed: saving
+                      ? null
+                      : () => setState(() => selectedRating = index + 1),
+                  icon: Icon(
+                    index < selectedRating ? Icons.star : Icons.star_border,
+                    color: Colors.amber,
+                    size: 42,
+                  ),
+                );
+              }),
+            ),
+
+            Text(
+              selectedRating == 0
+                  ? 'স্টার নির্বাচন করুন'
+                  : '$selectedRating / 5 স্টার',
+              style: const TextStyle(fontSize: 17),
+            ),
+
+            const SizedBox(height: 25),
+
+            TextField(
+              controller: reviewController,
+              maxLines: 4,
+              maxLength: 300,
+              decoration: const InputDecoration(
+                labelText: 'মন্তব্য (ঐচ্ছিক)',
+                hintText: 'আপনার অভিজ্ঞতা লিখুন...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: saving ? null : submitRating,
+                icon: const Icon(Icons.send),
+                label: Text(
+                  saving ? 'জমা হচ্ছে...' : 'রেটিং জমা দিন',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 
 class HistoryPage extends StatelessWidget {
   const HistoryPage({super.key});
@@ -1620,7 +1773,7 @@ class HistoryPage extends StatelessWidget {
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            retonst Center(child: CircularProgressIndicator());
           }
 
           if (snapshot.hasError) {
