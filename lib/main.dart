@@ -1325,7 +1325,8 @@ class _BookingPageState extends State<BookingPage> {
     setState(() => loading = true);
 
     try {
-      await db.collection('booking').add({
+      final bookingRef = await
+   db.collection('booking').add({
         'passengerId': user.uid,
         'pickup': widget.pickup,
         'destination': widget.destination,
@@ -1337,11 +1338,14 @@ class _BookingPageState extends State<BookingPage> {
 
       if (!mounted) return;
 
-      openPage(context, const FindingPage());
+      openPage(
+       context,
+       FindingPage(bookingId: bookingRef.id),
+      );
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('বুকিং সেভ হয়নি: $e')),
       );
     } finally {
@@ -1392,42 +1396,107 @@ class _BookingPageState extends State<BookingPage> {
 }
 
 class FindingPage extends StatelessWidget {
-  const FindingPage({super.key});
+  final String bookingId;
+
+  const FindingPage({
+    super.key,
+    required this.bookingId,
+  });
 
   @override
-  Widget build(BuildContext context) => BasicPage(
-        title: 'ড্রাইভার খোঁজা হচ্ছে',
-        message: 'আপনার কাছাকাছি ড্রাইভার খোঁজা হচ্ছে।',
-        icon: Icons.search,
-        button: 'পরবর্তী',
-        next: const DriverPage(),
-      );
-}
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('রাইডের বর্তমান অবস্থা'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: db
+            .collection('booking')
+            .doc(bookingId)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
 
-class DriverPage extends StatelessWidget {
-  const DriverPage({super.key});
+          if (snapshot.hasError || !snapshot.hasData) {
+            return const Center(
+              child: Text('রাইডের তথ্য পাওয়া যাচ্ছে না।'),
+            );
+          }
 
-  @override
-  Widget build(BuildContext context) => BasicPage(
-        title: 'ড্রাইভারের তথ্য',
-        message: 'ড্রাইভারের নাম, ফোন নম্বর ও গাড়ির তথ্য এখানে থাকবে।',
-        icon: Icons.person_pin_circle,
-        button: 'লাইভ ট্র্যাকিং',
-        next: const TrackingPage(),
-      );
-}
+          final ride = snapshot.data!.data();
 
-class TrackingPage extends StatelessWidget {
-  const TrackingPage({super.key});
+          if (ride == null) {
+            return const Center(
+              child: Text('বুকিং পাওয়া যায়নি।'),
+            );
+          }
 
-  @override
-  Widget build(BuildContext context) => BasicPage(
-        title: 'লাইভ ট্র্যাকিং',
-        message: 'এখানে গাড়ির অবস্থান ও যাত্রার ম্যাপ দেখা যাবে।',
-        icon: Icons.location_searching,
-        button: 'যাত্রা সম্পন্ন',
-        next: const CompletePage(),
-      );
+          final status = ride['status'] ?? 'requested';
+
+          String message = 'ড্রাইভার খোঁজা হচ্ছে';
+          IconData rideIcon = Icons.search;
+
+          if (status == 'accepted') {
+            message = 'ড্রাইভার আপনার বুকিং গ্রহণ করেছেন';
+            rideIcon = Icons.check_circle;
+          } else if (status == 'started') {
+            message = 'আপনার যাত্রা চলছে';
+            rideIcon = Icons.directions_car;
+          } else if (status == 'completed') {
+            message = 'আপনার যাত্রা সম্পন্ন হয়েছে';
+            rideIcon = Icons.task_alt;
+          } else if (status == 'cancelled') {
+            message = 'বুকিং বাতিল হয়েছে';
+            rideIcon = Icons.cancel;
+          }
+
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    rideIcon,
+                    size: 85,
+                    color: green,
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    message,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text('যাত্রা শুরু: ${ride['pickup'] ?? ''}'),
+                  const SizedBox(height: 10),
+                  Text('গন্তব্য: ${ride['destination'] ?? ''}'),
+                  const SizedBox(height: 10),
+                  Text('গাড়ি: ${ride['vehicle'] ?? ''}'),
+                  const SizedBox(height: 30),
+                  ElevatedButton(
+                    onPressed: () {
+                      openPage(context, const HistoryPage());
+                    },
+                    child: const Text('রাইড ইতিহাস'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class CompletePage extends StatelessWidget {
