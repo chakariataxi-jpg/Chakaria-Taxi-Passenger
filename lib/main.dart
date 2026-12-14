@@ -2050,13 +2050,39 @@ class _SupportPageState extends State<SupportPage> {
   final messageController = TextEditingController();
   bool loading = false;
 
+
+class SupportPage extends StatefulWidget {
+  const SupportPage({super.key});
+
+  @override
+  State<SupportPage> createState() => _SupportPageState();
+}
+
+class _SupportPageState extends State<SupportPage> {
+  final messageController = TextEditingController();
+
+  bool loading = false;
+
+  String selectedCategory = 'রাইড সংক্রান্ত সমস্যা';
+
+  final List<String> categories = [
+    'রাইড সংক্রান্ত সমস্যা',
+    'ড্রাইভার সংক্রান্ত অভিযোগ',
+    'ভাড়া সংক্রান্ত সমস্যা',
+    'পেমেন্ট সমস্যা',
+    'অ্যাপ সংক্রান্ত সমস্যা',
+    'অন্যান্য',
+  ];
+
   Future<void> sendMessage() async {
     final user = FirebaseAuth.instance.currentUser;
     final message = messageController.text.trim();
 
     if (user == null || message.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('সমস্যার বিবরণ লিখুন')),
+        const SnackBar(
+          content: Text('সমস্যার বিবরণ লিখুন'),
+        ),
       );
       return;
     }
@@ -2067,6 +2093,7 @@ class _SupportPageState extends State<SupportPage> {
       await db.collection('support').add({
         'userId': user.uid,
         'phone': user.phoneNumber ?? '',
+        'category': selectedCategory,
         'message': message,
         'status': 'new',
         'createdAt': FieldValue.serverTimestamp(),
@@ -2077,7 +2104,9 @@ class _SupportPageState extends State<SupportPage> {
       messageController.clear();
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('আপনার বার্তা জমা হয়েছে')),
+        const SnackBar(
+          content: Text('আপনার অভিযোগ জমা হয়েছে'),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -2086,7 +2115,9 @@ class _SupportPageState extends State<SupportPage> {
         SnackBar(content: Text('বার্তা পাঠানো যায়নি: $e')),
       );
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted) {
+        setState(() => loading = false);
+      }
     }
   }
 
@@ -2104,9 +2135,10 @@ class _SupportPageState extends State<SupportPage> {
         backgroundColor: green,
         foregroundColor: Colors.white,
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Icon(
               Icons.support_agent,
@@ -2114,11 +2146,46 @@ class _SupportPageState extends State<SupportPage> {
               color: green,
             ),
             const SizedBox(height: 20),
+
             const Text(
-              'আপনার সমস্যার কথা লিখুন',
-              style: TextStyle(fontSize: 19),
+              'আপনার সমস্যার কথা জানান',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+              ),
             ),
+
             const SizedBox(height: 20),
+
+            const Text('সমস্যার ধরন নির্বাচন করুন'),
+
+            const SizedBox(height: 8),
+
+            DropdownButtonFormField<String>(
+              value: selectedCategory,
+              decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+              ),
+              items: categories.map((category) {
+                return DropdownMenuItem<String>(
+                  value: category,
+                  child: Text(category),
+                );
+              }).toList(),
+              onChanged: loading
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        setState(() {
+                          selectedCategory = value;
+                        });
+                      }
+                    },
+            ),
+
+            const SizedBox(height: 20),
+
             TextField(
               controller: messageController,
               maxLines: 5,
@@ -2127,14 +2194,14 @@ class _SupportPageState extends State<SupportPage> {
                 border: OutlineInputBorder(),
               ),
             ),
+
             const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: loading ? null : sendMessage,
-                child: Text(
-                  loading ? 'পাঠানো হচ্ছে...' : 'বার্তা পাঠান',
-                ),
+
+            ElevatedButton.icon(
+              onPressed: loading ? null : sendMessage    
+              icon: const Icon(Icons.send),
+              label: Text(
+                loading ? 'পাঠানো হচ্ছে...' : 'বার্তা পাঠান',
               ),
             ),
           ],
