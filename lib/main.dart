@@ -2192,8 +2192,182 @@ class _SupportPageState extends State<SupportPage> {
                 loading ? 'পাঠানো হচ্ছে...' : 'বার্তা পাঠান',
               ),
             ),
-          ],
+           TextButton.icon(
+            onPressed: () {
+             Navigator.push(
+              context,
+               MaterialPageRoute(
+                builder: (context) => const 
+              MyComplaintsPage(),
+                ),
+               );
+              },
+              icon: const Icon(Icons.history),
+              label: const Text('আমার অভিযোগসমূহ'),
+             ),
+            ]
+           ),
+          ),
+         );
+        }
+}
+
+class MyComplaintsPage extends StatefulWidget {
+  const MyComplaintsPage({super.key});
+
+  @override
+  State<MyComplaintsPage> createState() =>
+      _MyComplaintsPageState();
+}
+
+class _MyComplaintsPageState
+    extends State<MyComplaintsPage> {
+
+  String statusText(String status) {
+    switch (status) {
+      case 'new':
+        return 'নতুন অভিযোগ';
+      case 'pending':
+        return 'পর্যালোচনাধীন';
+      case 'resolved':
+        return 'সমাধান হয়েছে';
+      default:
+        return 'অবস্থা জানা যায়নি';
+    }
+  }
+
+  Color statusColor(String status) {
+    switch (status) {
+      case 'new':
+        return Colors.blue;
+      case 'pending':
+        return Colors.orange;
+      case 'resolved':
+        return Colors.green;
+      default:
+        return Colors.grey;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      return const Scaffold(
+        body: Center(
+          child: Text('আগে লগইন করুন'),
         ),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('আমার অভিযোগসমূহ'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('support')
+            .where('userId', isEqualTo: user.uid)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return const Center(
+              child: Text('অভিযোগ লোড করা যায়নি'),
+            );
+          }
+
+          if (!snapshot.hasData ||
+              snapshot.data!.docs.isEmpty) {
+            return const Center(
+              child: Text('আপনার কোনো অভিযোগ পাওয়া যায়নি'),
+            );
+          }
+
+          final complaints = snapshot.data!.docs.toList();
+
+          complaints.sort((a, b) {
+            final aTime = a.data()['createdAt'];
+            final bTime = b.data()['createdAt'];
+
+            final aDate = aTime is Timestamp
+                ? aTime.toDate()
+                : DateTime(2000);
+
+            final bDate = bTime is Timestamp
+                ? bTime.toDate()
+                : DateTime(2000);
+
+            return bDate.compareTo(aDate);
+          });
+
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: complaints.length,
+            itemBuilder: (context, index) {
+              final data = complaints[index].data();
+
+              final category = data['category'] ?? 'অন্যান্য';
+              final message = data['message'] ?? '';
+              final status = data['status'] ?? 'new';
+
+              final createdAt = data['createdAt'];
+              final date = createdAt is Timestamp
+                  ? createdAt.toDate()
+                  : null;
+
+              return Card(
+                margin: const EdgeInsets.only(bottom: 14),
+                elevation: 3,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        category,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(message),
+                      const Divider(height: 24),
+                      Text(
+                        date == null
+                            ? 'তারিখ পাওয়া যায়নি'
+                            : 'তারিখ: ${date.day}/${date.month}/${date.year}',
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Text('অবস্থা: '),
+                          Text(
+                            statusText(status),
+                            style: TextStyle(
+                              color: statusColor(status),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
