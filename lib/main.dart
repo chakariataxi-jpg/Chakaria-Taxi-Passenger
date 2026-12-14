@@ -2048,18 +2048,6 @@ class SupportPage extends StatefulWidget {
 
 class _SupportPageState extends State<SupportPage> {
   final messageController = TextEditingController();
-  bool loading = false;
-
-
-class SupportPage extends StatefulWidget {
-  const SupportPage({super.key});
-
-  @override
-  State<SupportPage> createState() => _SupportPageState();
-}
-
-class _SupportPageState extends State<SupportPage> {
-  final messageController = TextEditingController();
 
   bool loading = false;
 
@@ -2198,7 +2186,7 @@ class _SupportPageState extends State<SupportPage> {
             const SizedBox(height: 20),
 
             ElevatedButton.icon(
-              onPressed: loading ? null : sendMessage    
+              onPressed: loading ? null : sendMessage,    
               icon: const Icon(Icons.send),
               label: Text(
                 loading ? 'পাঠানো হচ্ছে...' : 'বার্তা পাঠান',
