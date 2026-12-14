@@ -1832,9 +1832,35 @@ class HistoryPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      Text('গাড়ি: ${ride['vehicle'] ?? ''}'),
-                      Text('পেমেন্ট: ${ride['payment'] ?? ''}'),
-                      Text('অবস্থা: ${ride['status'] ?? ''}'),
+
+                      if (ride['rated'] == true) ...[
+                       Row(
+                        children: [
+                         const Icon(Icons.star, color: Colors.amber),
+                         const SizedBox(width: 6),
+                         Text(
+                          '${ride['rating'] ?? 0}/5',
+                         style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                         ),
+                        ),
+                       ],
+                      ),
+                      if ((ride['review'] ??
+                    '').toString().trim().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                         'আপনার মন্তব্য: ${ride['review']}',
+                         style: const TextStyle(fontSize: 14),
+                        ),
+                       ],
+                     ] else if (ride['status'] == 'completed') ...[
+                       const Text(
+                       'এখনো রেটিং দেওয়া হয়নি।',
+                       style: TextStyle(color: Colors.grey),
+                      ),
+                     ],
                     ],
                   ),
                 ),
