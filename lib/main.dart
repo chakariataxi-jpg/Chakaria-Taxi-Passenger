@@ -1548,7 +1548,24 @@ class FindingPage extends StatelessWidget {
                   ),
                 ),
               ],
-
+              
+              if (ride['status'] == 'completed' &&
+                 ride['rated'] != true) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                 width: double.infinity,
+                 child: FilledButton.icon(
+                  onPressed: () {
+                   openPage(
+                    context,
+                     RatingPage(bookingId: bookingId),
+                    );
+                   },
+                   icon: const Icon(Icons.star),
+                   label: const Text('ড্রাইভারকে রেটিং দিন'),
+                 ),
+                ),
+              ],
               const SizedBox(height: 20),
 
               FilledButton.icon(
