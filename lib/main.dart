@@ -1099,7 +1099,7 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class LocationPage extends StatelessWidget {
+class LocationPage extends StatefulWidget {
   final String pickup;
   final String destination;
 
@@ -1110,6 +1110,15 @@ class LocationPage extends StatelessWidget {
   });
 
   @override
+  State<LocationPage> createState() => _LocationPageState();
+}
+
+class _LocationPageState extends State<LocationPage> {
+  static const LatLng chakariaLocation = LatLng(21.7595, 92.0776);
+
+  GoogleMapController? mapController;
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
@@ -1117,40 +1126,66 @@ class LocationPage extends StatelessWidget {
         backgroundColor: green,
         foregroundColor: Colors.white,
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Icon(Icons.map, size: 75, color: green),
-            const SizedBox(height: 25),
-            const Text('আপনার যাত্রার তথ্য',
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: const Icon(Icons.my_location, color: green),
-              title: const Text('বর্তমান অবস্থান'),
-              subtitle: Text(pickup),
-            ),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.location_on, color: Colors.red),
-              title: const Text('গন্তব্য'),
-              subtitle: Text(destination),
-            ),
-            const Spacer(),
-            FilledButton(
-              onPressed: () => openPage(
-                context,
-                VehiclePage(
-                  pickup: pickup,
-                  destination: destination,
-                ),
+      body: Column(
+        children: [
+          Expanded(
+            child: GoogleMap(
+              initialCameraPosition: const CameraPosition(
+                target: chakariaLocation,
+                zoom: 14,
               ),
-              child: const Text('গাড়ি নির্বাচন'),
+              onMapCreated: (controller) {
+                mapController = controller;
+              },
+              markers: {
+                Marker(
+                  markerId: const MarkerId('chakaria'),
+                  position: chakariaLocation,
+                  infoWindow: const InfoWindow(
+                    title: 'চকরিয়া',
+                  ),
+                ),
+              },
+              myLocationButtonEnabled: true,
+              zoomControlsEnabled: true,
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'আপনার যাত্রার তথ্য',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.my_location, color: green),
+                  title: const Text('বর্তমান অবস্থান'),
+                  subtitle: Text(widget.pickup),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.location_on, color: Colors.red),
+                  title: const Text('গন্তব্য'),
+                  subtitle: Text(widget.destination),
+                ),
+                FilledButton(
+                  onPressed: () => openPage(
+                    context,
+                    VehiclePage(
+                      pickup: widget.pickup,
+                      destination: widget.destination,
+                    ),
+                  ),
+                  child: const Text('গাড়ি নির্বাচন'),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
