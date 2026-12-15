@@ -1115,9 +1115,10 @@ class LocationPage extends StatefulWidget {
 }
 
 class _LocationPageState extends State<LocationPage> {
-  static const LatLng chakariaLocation = LatLng(21.7595, 92.0776);
+  static const LatLng chakariaLocation =
+      LatLng(21.7595, 92.0776);
 
-  GoogleMapController? mapController;
+  final MapController mapController = MapController();
 
   @override
   Widget build(BuildContext context) {
@@ -1130,25 +1131,45 @@ class _LocationPageState extends State<LocationPage> {
       body: Column(
         children: [
           Expanded(
-            child: GoogleMap(
-              initialCameraPosition: const CameraPosition(
-                target: chakariaLocation,
-                zoom: 14,
+            child: FlutterMap(
+              mapController: mapController,
+              options: const MapOptions(
+                initialCenter: chakariaLocation,
+                initialZoom: 14,
               ),
-              onMapCreated: (controller) {
-                mapController = controller;
-              },
-              markers: {
-                Marker(
-                  markerId: const MarkerId('chakaria'),
-                  position: chakariaLocation,
-                  infoWindow: const InfoWindow(
-                    title: 'চকরিয়া',
-                  ),
+              children: [
+                TileLayer(
+                  urlTemplate:
+                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName:
+                      'com.chakariataxi.passenger',
                 ),
-              },
-              myLocationButtonEnabled: true,
-              zoomControlsEnabled: true,
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: chakariaLocation,
+                      width: 120,
+                      height: 60,
+                      child: const Column(
+                        children: [
+                          Icon(
+                            Icons.location_on,
+                            color: Colors.red,
+                            size: 35,
+                          ),
+                          Text(
+                            'চকরিয়া',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              backgroundColor: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           Padding(
@@ -1164,12 +1185,18 @@ class _LocationPageState extends State<LocationPage> {
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.my_location, color: green),
+                  leading: const Icon(
+                    Icons.my_location,
+                    color: green,
+                  ),
                   title: const Text('বর্তমান অবস্থান'),
                   subtitle: Text(widget.pickup),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.location_on, color: Colors.red),
+                  leading: const Icon(
+                    Icons.location_on,
+                    color: Colors.red,
+                  ),
                   title: const Text('গন্তব্য'),
                   subtitle: Text(widget.destination),
                 ),
