@@ -162,6 +162,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Generate SHA-1 Fingerprint
+        working-directory: android
+        run: ./gradlew :app:signingReport  
+
       - name: Build APK
         run: flutter build apk --release
 
