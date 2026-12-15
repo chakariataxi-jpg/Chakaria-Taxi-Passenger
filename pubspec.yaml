@@ -19,8 +19,9 @@ dependencies:
   firebase_auth: ^6.1.2
   cloud_firestore: ^6.1.0
 
-  # Google Maps
-  google_maps_flutter: ^2.14.0
+  # OpenStreetMap
+  flutter_map: ^8.2.2
+  latlong2: ^0.9.1
 
   # GPS Location
   geolocator: ^14.0.2
