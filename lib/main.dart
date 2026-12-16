@@ -1494,6 +1494,11 @@ class FindingPage extends StatelessWidget {
           }
 
           final status = ride['status'] ?? 'requested';
+          final latitude = ride['currentLatitude'];
+          final longitude = ride['currentLongitude'];
+
+          final hasDriverLocation =
+             latitude is num && longitude is num;
 
           String message = 'ড্রাইভার খোঁজা হচ্ছে';
           IconData rideIcon = Icons.search;
@@ -1533,6 +1538,65 @@ class FindingPage extends StatelessWidget {
               ),
 
               const SizedBox(height: 25),
+              if (status == 'started' && hasDriverLocation) ...[
+                 const SizedBox(height: 16),
+                  SizedBox(
+                  height: 280,
+                   child: FlutterMap(
+                    key: ValueKey('${latitude}_${longitude}',),
+                    options: MapOptions(
+                     initialCenter: LatLng(
+                      (latitude as num).toDouble(),
+                      (longitude as num).toDouble(),
+                     ),
+                     initialZoom: 16,
+                     keepAlive: true,
+                    ),
+                    children: [
+                     TileLayer(
+                      urlTemplate:
+                       
+                'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName:
+                'com.chakariataxi.passenger',
+                   ),
+                   MarkerLayer(
+                   markers: [
+                    Marker(
+                     point: LatLng(
+                      (latitude as num).toDouble(),
+                     (longitude as num).toDouble(),
+                    ),
+                    width: 120,
+                    height: 70,
+                    child: const Column(
+                     children: [
+                      Icon(
+                       Icons.local_taxi,
+                        color: green,
+                         size: 38,
+                        ),
+                        Text(
+                         'আপনার ড্রাইভার',
+                         style: TextStyle(
+                          backgroundColor: Colors.white,
+                           fontWeight: FontWeight.bold,
+                          ),
+                         ),
+                        ],
+                       ),
+                      ),
+                     ],
+                    ),
+                   ],
+                  ),
+                 ),
+               ] else if (status == 'started') ...[
+                 const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Text('ড্রাইভারের লোকেশন পাওয়া যাচ্ছে...'),
+                 ),
+              ],
 
               Card(
                 child: Padding(
