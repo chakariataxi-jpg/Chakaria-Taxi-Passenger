@@ -1156,53 +1156,68 @@ class _LocationPageState extends State<LocationPage> {
   }
 
   // জায়গার নাম দিয়ে OpenStreetMap থেকে লোকেশন খোঁজা
-  Future<LatLng?> searchLocation(String place) async {
-    final directPoint = parseCoordinates(place);
+Future<LatLng?> searchLocation(String place) async {
+  final directPoint = parseCoordinates(place);
 
-    if (directPoint != null) {
-      return directPoint;
-    }
-
-    final query =
-        '$place, Chakaria, Cox\'s Bazar, Bangladesh';
-
-    final url = Uri.https(
-      'nominatim.openstreetmap.org',
-      '/search',
-      {
-        'q': query,
-        'format': 'jsonv2',
-        'limit': '1',
-        'countrycodes': 'bd',
-      },
-    );
-
-    final response = await http.get(
-      url,
-      headers: {
-        'User-Agent': 'ChakariaTaxiPassenger/1.0',
-      },
-    );
-
-    if (response.statusCode != 200) {
-      return null;
-    }
-
-    final data = jsonDecode(response.body);
-
-    if (data is! List || data.isEmpty) {
-      return null;
-    }
-
-    final lat = double.tryParse(data[0]['lat'].toString());
-    final lon = double.tryParse(data[0]['lon'].toString());
-
-    if (lat == null || lon == null) {
-      return null;
-    }
-
-    return LatLng(lat, lon);
+  if (directPoint != null) {
+    return directPoint;
   }
+
+  final queries = [
+    place,
+    '$place, Chakaria',
+    '$place, Cox\'s Bazar, Bangladesh',
+    '$place, Bangladesh',
+  ];
+
+  for (final query in queries) {
+    try {
+      final url = Uri.https(
+        'nominatim.openstreetmap.org',
+        '/search',
+        {
+          'q': query,
+          'format': 'jsonv2',
+          'limit': '3',
+          'countrycodes': 'bd',
+        },
+      );
+
+      final response = await http.get(
+        url,
+        headers: {
+          'User-Agent': 'ChakariaTaxiPassenger/1.0',
+        },
+      ).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+
+        if (data is List && data.isNotEmpty) {
+          final lat = double.tryParse(
+            data[0]['lat'].toString(),
+          );
+
+          final lon = double.tryParse(
+            data[0]['lon'].toString(),
+          );
+
+          if (lat != null && lon != null) {
+            return LatLng(lat, lon);
+          }
+        }
+      }
+    } catch (_) {
+      // পরের অনুসন্ধান চেষ্টা করবে
+    }
+
+    await Future.delayed(
+      const Duration(seconds: 1),
+    );
+  }
+
+  return null;
+}
 
   // দুই জায়গার মধ্যে রাস্তার রুট বের করা
   Future<void> loadRoute() async {
