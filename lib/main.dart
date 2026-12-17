@@ -1104,7 +1104,7 @@ class LocationPage extends StatefulWidget {
   final String pickup;
   final String destination;
 
-  const LocationPage({
+   LocationPage({
     super.key,
     required this.pickup,
     required this.destination,
@@ -1120,6 +1120,177 @@ class _LocationPageState extends State<LocationPage> {
 
   final MapController mapController = MapController();
 
+  LatLng? pickupPoint;
+  LatLng? destinationPoint;
+
+  List<LatLng> routePoints = [];
+
+  bool loading = true;
+  String mapMessage = '';
+
+  @override
+  void initState() {
+    super.initState();
+    loadRoute();
+  }
+
+  // GPS থেকে পাওয়া latitude, longitude বের করা
+  LatLng? parseCoordinates(String value) {
+    final match = RegExp(
+      r'(-?\d+(?:\.\d+)?)\s*[,،]\s*(-?\d+(?:\.\d+)?)',
+    ).firstMatch(value);
+
+    if (match == null) return null;
+
+    final lat = double.tryParse(match.group(1)!);
+    final lon = double.tryParse(match.group(2)!);
+
+    if (lat == null || lon == null) return null;
+
+    if (lat < -90 || lat > 90 ||
+        lon < -180 || lon > 180) {
+      return null;
+    }
+
+    return LatLng(lat, lon);
+  }
+
+  // জায়গার নাম দিয়ে OpenStreetMap থেকে লোকেশন খোঁজা
+  Future<LatLng?> searchLocation(String place) async {
+    final directPoint = parseCoordinates(place);
+
+    if (directPoint != null) {
+      return directPoint;
+    }
+
+    final query =
+        '$place, Chakaria, Cox\'s Bazar, Bangladesh';
+
+    final url = Uri.https(
+      'nominatim.openstreetmap.org',
+      '/search',
+      {
+        'q': query,
+        'format': 'jsonv2',
+        'limit': '1',
+        'countrycodes': 'bd',
+      },
+    );
+
+    final response = await http.get(
+      url,
+      headers: {
+        'User-Agent': 'ChakariaTaxiPassenger/1.0',
+      },
+    );
+
+    if (response.statusCode != 200) {
+      return null;
+    }
+
+    final data = jsonDecode(response.body);
+
+    if (data is! List || data.isEmpty) {
+      return null;
+    }
+
+    final lat = double.tryParse(data[0]['lat'].toString());
+    final lon = double.tryParse(data[0]['lon'].toString());
+
+    if (lat == null || lon == null) {
+      return null;
+    }
+
+    return LatLng(lat, lon);
+  }
+
+  // দুই জায়গার মধ্যে রাস্তার রুট বের করা
+  Future<void> loadRoute() async {
+    setState(() {
+      loading = true;
+      mapMessage = '';
+    });
+
+    try {
+      final start = await searchLocation(widget.pickup);
+
+      // Nominatim-এর অনুরোধের মধ্যে বিরতি
+      await Future.delayed(
+        const Duration(milliseconds: 1200),
+      );
+
+      final end = await searchLocation(widget.destination);
+
+      if (!mounted) return;
+
+      if (start == null || end == null) {
+        setState(() {
+          pickupPoint = start;
+          destinationPoint = end;
+          loading = false;
+          mapMessage =
+              'অবস্থান খুঁজে পাওয়া যায়নি। জায়গার নাম যাচাই করুন।';
+        });
+        return;
+      }
+
+      final routeUrl = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/'
+        '${start.longitude},${start.latitude};'
+        '${end.longitude},${end.latitude}'
+        '?overview=full&geometries=geojson',
+      );
+
+      final response = await http.get(routeUrl);
+
+      if (response.statusCode != 200) {
+        throw Exception('Route পাওয়া যায়নি');
+      }
+
+      final routeData = jsonDecode(response.body);
+
+      if (routeData['routes'] == null ||
+          (routeData['routes'] as List).isEmpty) {
+        throw Exception('কোনো রাস্তা পাওয়া যায়নি');
+      }
+
+      final coordinates =
+          routeData['routes'][0]['geometry']['coordinates'];
+
+      final points = (coordinates as List).map((point) {
+        return LatLng(
+          (point[1] as num).toDouble(),
+          (point[0] as num).toDouble(),
+        );
+      }).toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        pickupPoint = start;
+        destinationPoint = end;
+        routePoints = points;
+        loading = false;
+      });
+
+      // দুই অবস্থানের মাঝামাঝি ম্যাপ দেখানো
+      final center = LatLng(
+        (start.latitude + end.latitude) / 2,
+        (start.longitude + end.longitude) / 2,
+      );
+
+      mapController.move(center, 11);
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+        mapMessage =
+            'রাস্তা দেখানো যাচ্ছে না। ইন্টারনেট সংযোগ পরীক্ষা করুন।';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1131,47 +1302,111 @@ class _LocationPageState extends State<LocationPage> {
       body: Column(
         children: [
           Expanded(
-            child: FlutterMap(
-              mapController: mapController,
-              options: const MapOptions(
-                initialCenter: chakariaLocation,
-                initialZoom: 14,
-              ),
+            child: Stack(
               children: [
-                TileLayer(
-                  urlTemplate:
-                      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                  userAgentPackageName:
-                      'com.chakariataxi.passenger',
-                ),
-                MarkerLayer(
-                  markers: [
-                    Marker(
-                      point: chakariaLocation,
-                      width: 120,
-                      height: 60,
-                      child: const Column(
-                        children: [
-                          Icon(
-                            Icons.location_on,
-                            color: Colors.red,
-                            size: 35,
-                          ),
-                          Text(
-                            'চকরিয়া',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              backgroundColor: Colors.white,
-                            ),
+                FlutterMap(
+                  mapController: mapController,
+                  options: const MapOptions(
+                    initialCenter: chakariaLocation,
+                    initialZoom: 12,
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName:
+                          'com.chakariataxi.passenger',
+                    ),
+
+                    if (routePoints.length > 1)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: routePoints,
+                            strokeWidth: 5,
+                            color: green,
                           ),
                         ],
                       ),
+
+                    MarkerLayer(
+                      markers: [
+                        if (pickupPoint != null)
+                          Marker(
+                            point: pickupPoint!,
+                            width: 120,
+                            height: 65,
+                            child: const Column(
+                              children: [
+                                Icon(
+                                  Icons.my_location,
+                                  color: Colors.green,
+                                  size: 35,
+                                ),
+                                Text(
+                                  'আপনার অবস্থান',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    backgroundColor: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                        if (destinationPoint != null)
+                          Marker(
+                            point: destinationPoint!,
+                            width: 100,
+                            height: 65,
+                            child: const Column(
+                              children: [
+                                Icon(
+                                  Icons.location_on,
+                                  color: Colors.red,
+                                  size: 38,
+                                ),
+                                Text(
+                                  'গন্তব্য',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    backgroundColor: Colors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
+
+                if (loading)
+                  const Center(
+                    child: CircularProgressIndicator(),
+                  ),
+
+                if (mapMessage.isNotEmpty)
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    top: 12,
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          mapMessage,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
+
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -1184,6 +1419,7 @@ class _LocationPageState extends State<LocationPage> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+
                 ListTile(
                   leading: const Icon(
                     Icons.my_location,
@@ -1192,6 +1428,7 @@ class _LocationPageState extends State<LocationPage> {
                   title: const Text('বর্তমান অবস্থান'),
                   subtitle: Text(widget.pickup),
                 ),
+
                 ListTile(
                   leading: const Icon(
                     Icons.location_on,
@@ -1200,14 +1437,17 @@ class _LocationPageState extends State<LocationPage> {
                   title: const Text('গন্তব্য'),
                   subtitle: Text(widget.destination),
                 ),
+
                 FilledButton(
-                  onPressed: () => openPage(
-                    context,
-                    VehiclePage(
-                      pickup: widget.pickup,
-                      destination: widget.destination,
-                    ),
-                  ),
+                  onPressed: () {
+                    openPage(
+                      context,
+                      VehiclePage(
+                        pickup: widget.pickup,
+                        destination: widget.destination,
+                      ),
+                    );
+                  },
                   child: const Text('গাড়ি নির্বাচন'),
                 ),
               ],
