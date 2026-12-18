@@ -1784,6 +1784,96 @@ class FindingPage extends StatelessWidget {
     required this.bookingId,
   });
 
+  Future<void> cancelRide(BuildContext context) async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('আগে লগইন করুন')),
+      );
+      return;
+    }
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('রাইড বাতিল করবেন?'),
+          content: const Text(
+            'আপনি কি নিশ্চিতভাবে এই রাইডটি বাতিল করতে চান?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('না'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.red,
+              ),
+              child: const Text('হ্যাঁ, বাতিল করুন'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm != true) return;
+
+    try {
+      final bookingRef = db.collection('booking').doc(bookingId);
+
+      await db.runTransaction((transaction) async {
+        final bookingSnapshot =
+            await transaction.get(bookingRef);
+
+        if (!bookingSnapshot.exists) {
+          throw Exception('বুকিং পাওয়া যায়নি');
+        }
+
+        final ride = bookingSnapshot.data()!;
+
+        if (ride['passengerId'] != user.uid) {
+          throw Exception('এই বুকিং বাতিল করার অনুমতি নেই');
+        }
+
+        final status = ride['status'];
+
+        if (status != 'requested' && status != 'accepted') {
+          throw Exception('এই রাইড এখন বাতিল করা যাবে না');
+        }
+
+        transaction.update(bookingRef, {
+          'status': 'cancelled',
+          'cancelledBy': 'passenger',
+          'cancelledAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      });
+
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('আপনার রাইড বাতিল হয়েছে'),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('রাইড বাতিল করা যায়নি: $e'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -1792,11 +1882,14 @@ class FindingPage extends StatelessWidget {
         backgroundColor: green,
         foregroundColor: Colors.white,
       ),
+
       body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
         stream: db.collection('booking').doc(bookingId).snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
           }
 
           if (snapshot.hasError || !snapshot.hasData) {
@@ -1808,7 +1901,9 @@ class FindingPage extends StatelessWidget {
           final ride = snapshot.data!.data();
 
           if (ride == null) {
-            return const Center(child: Text('বুকিং পাওয়া যায়নি।'));
+            return const Center(
+              child: Text('বুকিং পাওয়া যায়নি।'),
+            );
           }
 
           final status = ride['status'] ?? 'requested';
@@ -1816,7 +1911,7 @@ class FindingPage extends StatelessWidget {
           final longitude = ride['currentLongitude'];
 
           final hasDriverLocation =
-             latitude is num && longitude is num;
+              latitude is num && longitude is num;
 
           String message = 'ড্রাইভার খোঁজা হচ্ছে';
           IconData rideIcon = Icons.search;
@@ -1839,11 +1934,20 @@ class FindingPage extends StatelessWidget {
               status == 'started' ||
               status == 'completed';
 
+          final canCancel =
+              status == 'requested' || status == 'accepted';
+
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
               const SizedBox(height: 20),
-              Icon(rideIcon, size: 85, color: green),
+
+              Icon(
+                rideIcon,
+                size: 85,
+                color: green,
+              ),
+
               const SizedBox(height: 20),
 
               Text(
@@ -1856,66 +1960,71 @@ class FindingPage extends StatelessWidget {
               ),
 
               const SizedBox(height: 25),
+
               if (status == 'started' && hasDriverLocation) ...[
-                 const SizedBox(height: 16),
-                  SizedBox(
+                const SizedBox(height: 16),
+
+                SizedBox(
                   height: 280,
-                   child: FlutterMap(
-                    key: ValueKey('${latitude}_${longitude}',),
+                  child: FlutterMap(
+                    key: ValueKey('${latitude}_${longitude}'),
                     options: MapOptions(
-                     initialCenter: LatLng(
-                      (latitude as num).toDouble(),
-                      (longitude as num).toDouble(),
-                     ),
-                     initialZoom: 16,
-                     keepAlive: true,
+                      initialCenter: LatLng(
+                        latitude.toDouble(),
+                        longitude.toDouble(),
+                      ),
+                      initialZoom: 16,
+                      keepAlive: true,
                     ),
                     children: [
-                     TileLayer(
-                      urlTemplate:
-                       
-                'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName:
-                'com.chakariataxi.passenger',
-                   ),
-                   MarkerLayer(
-                   markers: [
-                    Marker(
-                     point: LatLng(
-                      (latitude as num).toDouble(),
-                     (longitude as num).toDouble(),
-                    ),
-                    width: 120,
-                    height: 70,
-                    child: const Column(
-                     children: [
-                      Icon(
-                       Icons.local_taxi,
-                        color: green,
-                         size: 38,
-                        ),
-                        Text(
-                         'আপনার ড্রাইভার',
-                         style: TextStyle(
-                          backgroundColor: Colors.white,
-                           fontWeight: FontWeight.bold,
-                          ),
-                         ),
-                        ],
-                       ),
+                      TileLayer(
+                        urlTemplate:
+                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName:
+                            'com.chakariataxi.passenger',
                       ),
-                     ],
-                    ),
-                   ],
+
+                      MarkerLayer(
+                        markers: [
+                          Marker(
+                            point: LatLng(
+                              latitude.toDouble(),
+                              longitude.toDouble(),
+                            ),
+                            width: 120,
+                            height: 70,
+                            child: const Column(
+                              children: [
+                                Icon(
+                                  Icons.local_taxi,
+                                  color: green,
+                                  size: 38,
+                                ),
+                                Text(
+                                  'আপনার ড্রাইভার',
+                                  style: TextStyle(
+                                    backgroundColor: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                 ),
-               ] else if (status == 'started') ...[
-                 const Padding(
+                ),
+              ] else if (status == 'started') ...[
+                const Padding(
                   padding: EdgeInsets.all(12),
-                  child: Text('ড্রাইভারের লোকেশন পাওয়া যাচ্ছে...'),
-                 ),
+                  child: Text(
+                    'ড্রাইভারের লোকেশন পাওয়া যাচ্ছে...',
+                  ),
+                ),
               ],
 
+              // যাত্রার বিবরণ
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
@@ -1929,19 +2038,32 @@ class FindingPage extends StatelessWidget {
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+
                       const SizedBox(height: 12),
+
                       ListTile(
-                        leading: const Icon(Icons.my_location, color: green),
+                        leading: const Icon(
+                          Icons.my_location,
+                          color: green,
+                        ),
                         title: const Text('বর্তমান অবস্থান'),
                         subtitle: Text(ride['pickup'] ?? ''),
                       ),
+
                       ListTile(
-                        leading: const Icon(Icons.location_on, color: Colors.red),
+                        leading: const Icon(
+                          Icons.location_on,
+                          color: Colors.red,
+                        ),
                         title: const Text('গন্তব্য'),
                         subtitle: Text(ride['destination'] ?? ''),
                       ),
+
                       ListTile(
-                        leading: const Icon(Icons.directions_car, color: green),
+                        leading: const Icon(
+                          Icons.directions_car,
+                          color: green,
+                        ),
                         title: const Text('নির্বাচিত গাড়ি'),
                         subtitle: Text(ride['vehicle'] ?? ''),
                       ),
@@ -1950,8 +2072,10 @@ class FindingPage extends StatelessWidget {
                 ),
               ),
 
+              // ড্রাইভারের তথ্য
               if (showDriver) ...[
                 const SizedBox(height: 16),
+
                 Card(
                   color: const Color(0xFFE8F5EC),
                   child: Padding(
@@ -1967,50 +2091,102 @@ class FindingPage extends StatelessWidget {
                             color: green,
                           ),
                         ),
+
                         const SizedBox(height: 15),
+
                         ListTile(
-                          leading: const Icon(Icons.person, color: green),
+                          leading: const Icon(
+                            Icons.person,
+                            color: green,
+                          ),
                           title: const Text('ড্রাইভারের নাম'),
-                          subtitle: Text(ride['driverName'] ?? 'তথ্য পাওয়া যায়নি'),
+                          subtitle: Text(
+                            ride['driverName'] ?? 'তথ্য পাওয়া যায়নি',
+                          ),
                         ),
+
                         ListTile(
-                          leading: const Icon(Icons.phone, color: green),
+                          leading: const Icon(
+                            Icons.phone,
+                            color: green,
+                          ),
                           title: const Text('ফোন নম্বর'),
-                          subtitle: Text(ride['driverPhone'] ?? 'তথ্য পাওয়া যায়নি'),
+                          subtitle: Text(
+                            ride['driverPhone'] ?? 'তথ্য পাওয়া যায়নি',
+                          ),
                         ),
+
                         ListTile(
-                          leading: const Icon(Icons.directions_car, color: green),
+                          leading: const Icon(
+                            Icons.directions_car,
+                            color: green,
+                          ),
                           title: const Text('গাড়ির ধরন'),
-                          subtitle: Text(ride['vehicleType'] ?? ''),
+                          subtitle: Text(
+                            ride['vehicleType'] ?? '',
+                          ),
                         ),
+
                         ListTile(
-                          leading: const Icon(Icons.confirmation_number, color: green),
+                          leading: const Icon(
+                            Icons.confirmation_number,
+                            color: green,
+                          ),
                           title: const Text('গাড়ির নম্বর'),
-                          subtitle: Text(ride['vehicleNumber'] ?? 'তথ্য পাওয়া যায়নি'),
+                          subtitle: Text(
+                            ride['vehicleNumber'] ?? 'তথ্য পাওয়া যায়নি',
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
               ],
-              
-              if (ride['status'] == 'completed' &&
-                 ride['rated'] != true) ...[
+
+              // রেটিং
+              if (status == 'completed' &&
+                  ride['rated'] != true) ...[
                 const SizedBox(height: 16),
+
                 SizedBox(
-                 width: double.infinity,
-                 child: FilledButton.icon(
-                  onPressed: () {
-                   openPage(
-                    context,
-                     RatingPage(bookingId: bookingId),
-                    );
-                   },
-                   icon: const Icon(Icons.star),
-                   label: const Text('ড্রাইভারকে রেটিং দিন'),
-                 ),
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      openPage(
+                        context,
+                        RatingPage(bookingId: bookingId),
+                      );
+                    },
+                    icon: const Icon(Icons.star),
+                    label: const Text('ড্রাইভারকে রেটিং দিন'),
+                  ),
                 ),
               ],
+
+              // রাইড বাতিল
+              if (canCancel) ...[
+                const SizedBox(height: 16),
+
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => cancelRide(context),
+                    icon: const Icon(
+                      Icons.cancel,
+                      color: Colors.red,
+                    ),
+                    label: const Text(
+                      'রাইড বাতিল করুন',
+                      style: TextStyle(color: Colors.red),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Colors.red),
+                      padding: const EdgeInsets.all(14),
+                    ),
+                  ),
+                ),
+              ],
+
               const SizedBox(height: 20),
 
               FilledButton.icon(
@@ -2027,185 +2203,6 @@ class FindingPage extends StatelessWidget {
     );
   }
 }
-
-class CompletePage extends StatelessWidget {
-  const CompletePage({super.key});
-
-  @override
-  Widget build(BuildContext context) => BasicPage(
-        title: 'যাত্রা সম্পন্ন',
-        message: 'আপনার যাত্রা সম্পন্ন হয়েছে। ধন্যবাদ।',
-        icon: Icons.task_alt,
-        button: 'রেটিং দিন',
-        next: const RatingPage(),
-      );
-}
-
-class RatingPage extends StatefulWidget {
-  final String? bookingId;
-
-  const RatingPage({
-    super.key,
-    this.bookingId,
-  });
-
-  @override
-  State<RatingPage> createState() => _RatingPageState();
-}
-
-class _RatingPageState extends State<RatingPage> {
-  int selectedRating = 0;
-  final reviewController = TextEditingController();
-  bool saving = false;
-
-  Future<void> submitRating() async {
-    final user = FirebaseAuth.instance.currentUser;
-
-    if (user == null || widget.bookingId == null) return;
-
-    if (selectedRating == 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('১ থেকে ৫ স্টার নির্বাচন করুন')),
-      );
-      return;
-    }
-
-    setState(() => saving = true);
-
-    try {
-      final ref = db.collection('booking').doc(widget.bookingId);
-      final doc = await ref.get();
-      final data = doc.data();
-
-      if (data == null ||
-          data['passengerId'] != user.uid ||
-          data['status'] != 'completed') {
-        throw Exception('এই বুকিংয়ে রেটিং দেওয়া যাবে না');
-      }
-
-      if (data['rated'] == true) {
-        throw Exception('এই বুকিংয়ে আগেই রেটিং দেওয়া হয়েছে');
-      }
-
-      await ref.update({
-        'rating': selectedRating,
-        'review': reviewController.text.trim(),
-        'rated': true,
-        'ratedAt': FieldValue.serverTimestamp(),
-      });
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('আপনার রেটিং জমা হয়েছে। ধন্যবাদ!')),
-      );
-
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const HistoryPage()),
-        (route) => route.isFirst,
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('রেটিং জমা হয়নি: $e')),
-      );
-    } finally {
-      if (mounted) setState(() => saving = false);
-    }
-  }
-
-  @override
-  void dispose() {
-    reviewController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.bookingId == null) {
-      return const BasicPage(
-        title: 'ড্রাইভার রেটিং',
-        message: 'রেটিং দেওয়ার জন্য বুকিংয়ের তথ্য প্রয়োজন।',
-        icon: Icons.star,
-        next: HistoryPage(),
-      );
-    }
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('ড্রাইভার রেটিং'),
-        backgroundColor: green,
-        foregroundColor: Colors.white,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            const Icon(Icons.star, size: 75, color: green),
-            const SizedBox(height: 15),
-            const Text(
-              'আপনার অভিজ্ঞতা কেমন ছিল?',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(5, (index) {
-                return IconButton(
-                  onPressed: saving
-                      ? null
-                      : () => setState(() => selectedRating = index + 1),
-                  icon: Icon(
-                    index < selectedRating ? Icons.star : Icons.star_border,
-                    color: Colors.amber,
-                    size: 42,
-                  ),
-                );
-              }),
-            ),
-
-            Text(
-              selectedRating == 0
-                  ? 'স্টার নির্বাচন করুন'
-                  : '$selectedRating / 5 স্টার',
-              style: const TextStyle(fontSize: 17),
-            ),
-
-            const SizedBox(height: 25),
-
-            TextField(
-              controller: reviewController,
-              maxLines: 4,
-              maxLength: 300,
-              decoration: const InputDecoration(
-                labelText: 'মন্তব্য (ঐচ্ছিক)',
-                hintText: 'আপনার অভিজ্ঞতা লিখুন...',
-                border: OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(height: 20),
-
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: saving ? null : submitRating,
-                icon: const Icon(Icons.send),
-                label: Text(
-                  saving ? 'জমা হচ্ছে...' : 'রেটিং জমা দিন',
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 
 class HistoryPage extends StatelessWidget {
   const HistoryPage({super.key});
