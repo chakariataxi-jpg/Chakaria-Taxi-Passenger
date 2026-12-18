@@ -2997,3 +2997,142 @@ class MenuTile extends StatelessWidget {
         ),
       );
 }
+
+class RatingPage extends StatefulWidget {
+  final String bookingId;
+
+  const RatingPage({super.key, required this.bookingId});
+
+  @override
+  State<RatingPage> createState() => _RatingPageState();
+}
+
+class _RatingPageState extends State<RatingPage> {
+  int rating = 5;
+  final TextEditingController reviewController =
+      TextEditingController();
+  bool loading = false;
+
+  Future<void> submitRating() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) return;
+
+    setState(() => loading = true);
+
+    try {
+      final bookingRef =
+          db.collection('booking').doc(widget.bookingId);
+
+      await db.runTransaction((transaction) async {
+        final snapshot = await transaction.get(bookingRef);
+
+        if (!snapshot.exists) {
+          throw Exception('রাইড পাওয়া যায়নি');
+        }
+
+        final data = snapshot.data()!;
+
+        if (data['passengerId'] != user.uid) {
+          throw Exception('আপনি এই রাইডের যাত্রী নন');
+        }
+
+        if (data['status'] != 'completed') {
+          throw Exception('রাইড সম্পন্ন হয়নি');
+        }
+
+        if (data['rated'] == true) {
+          throw Exception('আপনি ইতিমধ্যে রেটিং দিয়েছেন');
+        }
+
+        transaction.update(bookingRef, {
+          'rating': rating,
+          'review': reviewController.text.trim(),
+          'rated': true,
+          'ratedAt': FieldValue.serverTimestamp(),
+        });
+      });
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('আপনার রেটিং জমা হয়েছে')),
+      );
+
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('সমস্যা: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    reviewController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('রাইড রেটিং')),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text(
+              'আপনার যাত্রা কেমন ছিল?',
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(5, (index) {
+                return IconButton(
+                  onPressed: loading
+                      ? null
+                      : () => setState(() => rating = index + 1),
+                  icon: Icon(
+                    index < rating ? Icons.star : Icons.star_border,
+                    color: Colors.amber,
+                    size: 38,
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: reviewController,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'আপনার মতামত লিখুন (ঐচ্ছিক)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: loading ? null : submitRating,
+                child: Text(
+                  loading ? 'জমা হচ্ছে...' : 'রেটিং জমা দিন',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
