@@ -1104,7 +1104,7 @@ class LocationPage extends StatefulWidget {
   final String pickup;
   final String destination;
 
-   LocationPage({
+  const LocationPage({
     super.key,
     required this.pickup,
     required this.destination,
@@ -1125,6 +1125,8 @@ class _LocationPageState extends State<LocationPage> {
 
   List<LatLng> routePoints = [];
 
+  double? routeDistanceKm;
+
   bool loading = true;
   String mapMessage = '';
 
@@ -1134,7 +1136,7 @@ class _LocationPageState extends State<LocationPage> {
     loadRoute();
   }
 
-  // GPS থেকে পাওয়া latitude, longitude বের করা
+  // Latitude ও Longitude বের করা
   LatLng? parseCoordinates(String value) {
     final match = RegExp(
       r'(-?\d+(?:\.\d+)?)\s*[,،]\s*(-?\d+(?:\.\d+)?)',
@@ -1155,81 +1157,84 @@ class _LocationPageState extends State<LocationPage> {
     return LatLng(lat, lon);
   }
 
-  // জায়গার নাম দিয়ে OpenStreetMap থেকে লোকেশন খোঁজা
-Future<LatLng?> searchLocation(String place) async {
-  final directPoint = parseCoordinates(place);
+  // জায়গার নাম দিয়ে লোকেশন খোঁজা
+  Future<LatLng?> searchLocation(String place) async {
+    final directPoint = parseCoordinates(place);
 
-  if (directPoint != null) {
-    return directPoint;
-  }
-
-  final queries = [
-    place,
-    '$place, Chakaria',
-    '$place, Cox\'s Bazar, Bangladesh',
-    '$place, Bangladesh',
-  ];
-
-  for (final query in queries) {
-    try {
-      final url = Uri.https(
-        'nominatim.openstreetmap.org',
-        '/search',
-        {
-          'q': query,
-          'format': 'jsonv2',
-          'limit': '3',
-          'countrycodes': 'bd',
-        },
-      );
-
-      final response = await http.get(
-        url,
-        headers: {
-          'User-Agent': 'ChakariaTaxiPassenger/1.0',
-        },
-      ).timeout(const Duration(seconds: 15));
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-
-        if (data is List && data.isNotEmpty) {
-          final lat = double.tryParse(
-            data[0]['lat'].toString(),
-          );
-
-          final lon = double.tryParse(
-            data[0]['lon'].toString(),
-          );
-
-          if (lat != null && lon != null) {
-            return LatLng(lat, lon);
-          }
-        }
-      }
-    } catch (_) {
-      // পরের অনুসন্ধান চেষ্টা করবে
+    if (directPoint != null) {
+      return directPoint;
     }
 
-    await Future.delayed(
-      const Duration(seconds: 1),
-    );
+    final queries = [
+      place,
+      '$place, Chakaria',
+      '$place, Cox\'s Bazar, Bangladesh',
+      '$place, Bangladesh',
+    ];
+
+    for (final query in queries) {
+      try {
+        final url = Uri.https(
+          'nominatim.openstreetmap.org',
+          '/search',
+          {
+            'q': query,
+            'format': 'jsonv2',
+            'limit': '3',
+            'countrycodes': 'bd',
+          },
+        );
+
+        final response = await http.get(
+          url,
+          headers: {
+            'User-Agent': 'ChakariaTaxiPassenger/1.0',
+          },
+        ).timeout(const Duration(seconds: 15));
+
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+
+          if (data is List && data.isNotEmpty) {
+            final lat = double.tryParse(
+              data[0]['lat'].toString(),
+            );
+
+            final lon = double.tryParse(
+              data[0]['lon'].toString(),
+            );
+
+            if (lat != null && lon != null) {
+              return LatLng(lat, lon);
+            }
+          }
+        }
+      } catch (_) {
+        // পরের অনুসন্ধান চেষ্টা করবে
+      }
+
+      await Future.delayed(
+        const Duration(seconds: 1),
+      );
+    }
+
+    return null;
   }
 
-  return null;
-}
-
-  // দুই জায়গার মধ্যে রাস্তার রুট বের করা
+  // রাস্তার রুট বের করা
   Future<void> loadRoute() async {
+    if (!mounted) return;
+
     setState(() {
       loading = true;
       mapMessage = '';
+      routePoints = [];
+      routeDistanceKm = null;
     });
 
     try {
       final start = await searchLocation(widget.pickup);
 
-      // Nominatim-এর অনুরোধের মধ্যে বিরতি
       await Future.delayed(
         const Duration(milliseconds: 1200),
       );
@@ -1249,6 +1254,7 @@ Future<LatLng?> searchLocation(String place) async {
         return;
       }
 
+      // OSRM থেকে রাস্তার রুট নেওয়া
       final routeUrl = Uri.parse(
         'https://router.project-osrm.org/route/v1/driving/'
         '${start.longitude},${start.latitude};'
@@ -1256,7 +1262,9 @@ Future<LatLng?> searchLocation(String place) async {
         '?overview=full&geometries=geojson',
       );
 
-      final response = await http.get(routeUrl);
+      final response = await http.get(
+        routeUrl,
+      ).timeout(const Duration(seconds: 30));
 
       if (response.statusCode != 200) {
         throw Exception('Route পাওয়া যায়নি');
@@ -1269,8 +1277,11 @@ Future<LatLng?> searchLocation(String place) async {
         throw Exception('কোনো রাস্তা পাওয়া যায়নি');
       }
 
+      final route = routeData['routes'][0];
+
+      // রাস্তার Coordinates
       final coordinates =
-          routeData['routes'][0]['geometry']['coordinates'];
+          route['geometry']['coordinates'];
 
       final points = (coordinates as List).map((point) {
         return LatLng(
@@ -1279,22 +1290,35 @@ Future<LatLng?> searchLocation(String place) async {
         );
       }).toList();
 
+      // মিটারের দূরত্বকে কিলোমিটারে রূপান্তর
+      final distanceMeters =
+          (route['distance'] as num).toDouble();
+
+      final distanceKm = distanceMeters / 1000;
+
       if (!mounted) return;
 
       setState(() {
         pickupPoint = start;
         destinationPoint = end;
         routePoints = points;
+        routeDistanceKm = distanceKm;
         loading = false;
       });
 
-      // দুই অবস্থানের মাঝামাঝি ম্যাপ দেখানো
-      final center = LatLng(
-        (start.latitude + end.latitude) / 2,
-        (start.longitude + end.longitude) / 2,
-      );
+      // দুই অবস্থান ম্যাপে একসঙ্গে দেখানো
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || routePoints.length < 2) return;
 
-      mapController.move(center, 11);
+        final bounds = LatLngBounds.fromPoints(routePoints);
+
+        mapController.fitCamera(
+          CameraFit.bounds(
+            bounds: bounds,
+            padding: const EdgeInsets.all(45),
+          ),
+        );
+      });
     } catch (e) {
       if (!mounted) return;
 
@@ -1314,6 +1338,7 @@ Future<LatLng?> searchLocation(String place) async {
         backgroundColor: green,
         foregroundColor: Colors.white,
       ),
+
       body: Column(
         children: [
           Expanded(
@@ -1325,6 +1350,7 @@ Future<LatLng?> searchLocation(String place) async {
                     initialCenter: chakariaLocation,
                     initialZoom: 12,
                   ),
+
                   children: [
                     TileLayer(
                       urlTemplate:
@@ -1333,6 +1359,7 @@ Future<LatLng?> searchLocation(String place) async {
                           'com.chakariataxi.passenger',
                     ),
 
+                    // রাস্তার সবুজ লাইন
                     if (routePoints.length > 1)
                       PolylineLayer(
                         polylines: [
@@ -1344,6 +1371,7 @@ Future<LatLng?> searchLocation(String place) async {
                         ],
                       ),
 
+                    // অবস্থান ও গন্তব্যের Marker
                     MarkerLayer(
                       markers: [
                         if (pickupPoint != null)
@@ -1398,11 +1426,13 @@ Future<LatLng?> searchLocation(String place) async {
                   ],
                 ),
 
+                // Loading
                 if (loading)
                   const Center(
                     child: CircularProgressIndicator(),
                   ),
 
+                // Error message
                 if (mapMessage.isNotEmpty)
                   Positioned(
                     left: 12,
@@ -1422,6 +1452,7 @@ Future<LatLng?> searchLocation(String place) async {
             ),
           ),
 
+          // যাত্রার তথ্য
           Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
@@ -1444,14 +1475,24 @@ Future<LatLng?> searchLocation(String place) async {
                   subtitle: Text(widget.pickup),
                 ),
 
-                ListTile(
-                  leading: const Icon(
-                    Icons.location_on,
-                    color: Colors.red,
+                                 'রাস্তার দূরত্ব:',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${routeDistanceKm!.toStringAsFixed(2)} কিমি',
+                            style: const TextStyle(
+                              color: green,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 17,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  title: const Text('গন্তব্য'),
-                  subtitle: Text(widget.destination),
-                ),
 
                 FilledButton(
                   onPressed: () {
