@@ -1475,7 +1475,29 @@ class _LocationPageState extends State<LocationPage> {
                   subtitle: Text(widget.pickup),
                 ),
 
-                                 'রাস্তার দূরত্ব:',
+                ListTile(
+                  leading: const Icon(
+                    Icons.location_on,
+                    color: Colors.red,
+                  ),
+                  title: const Text('গন্তব্য'),
+                  subtitle: Text(widget.destination),
+                ),
+
+                if (routeDistanceKm != null)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.route,
+                            color: green,
+                            size: 28,
+                          ),
+                          const SizedBox(width: 10),
+                          const Text(
+                            'রাস্তার দূরত্ব:',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
                             ),
