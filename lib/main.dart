@@ -2207,6 +2207,23 @@ class FindingPage extends StatelessWidget {
 class HistoryPage extends StatelessWidget {
   const HistoryPage({super.key});
 
+  String statusText(String status) {
+    switch (status) {
+      case 'requested':
+        return 'নতুন বুকিং';
+      case 'accepted':
+        return 'ড্রাইভার রাইড গ্রহণ করেছেন';
+      case 'started':
+        return 'যাত্রা চলছে';
+      case 'completed':
+        return 'যাত্রা সম্পন্ন';
+      case 'cancelled':
+        return 'রাইড বাতিল';
+      default:
+        return status;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -2231,11 +2248,11 @@ class HistoryPage extends StatelessWidget {
             .where('passengerId', isEqualTo: user.uid)
             .snapshots(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == 
-          ConnectionState.waiting) {
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
             return const Center(
-             child: CircularProgressIndicator(),
-           );
+              child: CircularProgressIndicator(),
+            );
           }
 
           if (snapshot.hasError) {
@@ -2256,53 +2273,144 @@ class HistoryPage extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             itemCount: rides.length,
             itemBuilder: (context, index) {
-              final ride =
-                  rides[rides.length - 1 - index].data()
-                      as Map<String, dynamic>;
+              final ride = rides[rides.length - 1 - index]
+                  .data() as Map<String, dynamic>;
+
+              final status =
+                  (ride['status'] ?? '').toString();
+
+              final cancelledBy =
+                  (ride['cancelledBy'] ?? '').toString();
 
               return Card(
+                margin: const EdgeInsets.only(bottom: 14),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
                     children: [
                       Text(
                         '${ride['pickup'] ?? ''} → ${ride['destination'] ?? ''}',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                          fontSize: 17,
                         ),
                       ),
+
+                      const SizedBox(height: 14),
+
+                      Text(
+                        'বর্তমান অবস্থা: ${statusText(status)}',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: status == 'cancelled'
+                              ? Colors.red
+                              : status == 'completed'
+                                  ? Colors.green
+                                  : green,
+                        ),
+                      ),
+
                       const SizedBox(height: 10),
 
-                      if (ride['rated'] == true) ...[
-                       Row(
-                        children: [
-                         const Icon(Icons.star, color: Colors.amber),
-                         const SizedBox(width: 6),
-                         Text(
-                          '${ride['rating'] ?? 0}/5',
-                         style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                         ),
-                        ),
-                       ],
+                      Text(
+                        'গাড়ি: ${ride['vehicle'] ?? 'তথ্য নেই'}',
                       ),
-                      if ((ride['review'] ??
-                    '').toString().trim().isNotEmpty) ...[
-                        const SizedBox(height: 6),
+
+                      const SizedBox(height: 6),
+
+                      Text(
+                        'পেমেন্ট: ${ride['payment'] ?? 'তথ্য নেই'}',
+                      ),
+
+                      if (status == 'cancelled') ...[
+                        const SizedBox(height: 10),
                         Text(
-                         'আপনার মন্তব্য: ${ride['review']}',
-                         style: const TextStyle(fontSize: 14),
+                          cancelledBy == 'driver'
+                              ? 'বাতিল করেছেন: ড্রাইভার'
+                              : cancelledBy == 'passenger'
+                                  ? 'বাতিল করেছেন: যাত্রী'
+                                  : 'বাতিলকারীর তথ্য নেই',
+                          style: const TextStyle(
+                            color: Colors.red,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                       ],
-                     ] else if (ride['status'] == 'completed') ...[
-                       const Text(
-                       'এখনো রেটিং দেওয়া হয়নি।',
-                       style: TextStyle(color: Colors.grey),
-                      ),
-                     ],
+                      ],
+
+                      if ((ride['driverName'] ?? '')
+                          .toString()
+                          .isNotEmpty) ...[
+                        const Divider(height: 24),
+
+                        const Text(
+                          'ড্রাইভারের তথ্য',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                            color: green,
+                          ),
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        Text(
+                          'নাম: ${ride['driverName']}',
+                        ),
+
+                        Text(
+                          'ফোন: ${ride['driverPhone'] ?? 'তথ্য নেই'}',
+                        ),
+
+                        Text(
+                          'গাড়ির ধরন: ${ride['vehicleType'] ?? 'তথ্য নেই'}',
+                        ),
+
+                        Text(
+                          'গাড়ির নম্বর: ${ride['vehicleNumber'] ?? 'তথ্য নেই'}',
+                        ),
+                      ],
+
+                      if (ride['rated'] == true) ...[
+                        const Divider(height: 24),
+
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.star,
+                              color: Colors.amber,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${ride['rating'] ?? 0}/5',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 17,
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        if ((ride['review'] ?? '')
+                            .toString()
+                            .trim()
+                            .isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            'আপনার মন্তব্য: ${ride['review']}',
+                          ),
+                        ],
+                      ] else if (status == 'completed') ...[
+                        const SizedBox(height: 10),
+                        const Text(
+                          'এখনো রেটিং দেওয়া হয়নি।',
+                          style: TextStyle(
+                            color: Colors.grey,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
