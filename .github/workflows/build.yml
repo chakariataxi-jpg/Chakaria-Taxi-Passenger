@@ -1,3 +1,4 @@
+
 name: Build Chakaria Taxi Passenger APK
 
 on:
@@ -41,8 +42,7 @@ jobs:
               s, n = re.subn(
                   r'(compileOptions\s*\{)',
                   r'\1\n        isCoreLibraryDesugaringEnabled = true',
-                  s,
-                  count=1
+                  s, count=1
               )
               if n == 0:
                   raise SystemExit("compileOptions not found")
@@ -53,8 +53,7 @@ jobs:
               s, n = re.subn(
                   r'(dependencies\s*\{)',
                   lambda m: m.group(1) + '\n    ' + dependency,
-                  s,
-                  count=1
+                  s, count=1
               )
               if n == 0:
                   s += '\ndependencies {\n    ' + dependency + '\n}\n'
@@ -78,16 +77,12 @@ jobs:
                   s = re.sub(
                       r"^package\s+[\w.]+",
                       f"package {package}",
-                      s,
-                      count=1,
-                      flags=re.MULTILINE
+                      s, count=1, flags=re.MULTILINE
                   )
                   p.write_text(s)
 
-                  target = base / "kotlin" / Path(*package.split(".")) / p.name
-                  if ext == "java":
-                      target = base / "java" / Path(*package.split(".")) / p.name
-
+                  folder = "kotlin" if ext == "kt" else "java"
+                  target = base / folder / Path(*package.split(".")) / p.name
                   target.parent.mkdir(parents=True, exist_ok=True)
 
                   if p != target:
@@ -104,45 +99,23 @@ jobs:
 
           package = "com.chakariataxi.passenger"
           p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
 
-          if p.exists():
-              s = p.read_text()
-              s = re.sub(
-                  r'namespace\s*=\s*"[^"]+"',
-                  f'namespace = "{package}"',
-                  s
-              )
-              s = re.sub(
-                  r'applicationId\s*=\s*"[^"]+"',
-                  f'applicationId = "{package}"',
-                  s
-              )
+          s = re.sub(
+              r'namespace\s*=\s*"[^"]+"',
+              f'namespace = "{package}"', s
+          )
+          s = re.sub(
+              r'applicationId\s*=\s*"[^"]+"',
+              f'applicationId = "{package}"', s
+          )
 
-              if 'id("com.google.gms.google-services")' not in s:
-                  s = s.replace(
-                      "plugins {",
-                      'plugins {\n    id("com.google.gms.google-services") version "4.4.2"',
-                      1
-                  )
-          else:
-              p = Path("android/app/build.gradle")
-              s = p.read_text()
-              s = re.sub(
-                  r'namespace\s+["\'][^"\']+["\']',
-                  f'namespace "{package}"',
-                  s
+          if 'id("com.google.gms.google-services")' not in s:
+              s = s.replace(
+                  "plugins {",
+                  'plugins {\n    id("com.google.gms.google-services") version "4.4.2"',
+                  1
               )
-              s = re.sub(
-                  r'applicationId\s+["\'][^"\']+["\']',
-                  f'applicationId "{package}"',
-                  s
-              )
-              if "com.google.gms.google-services" not in s:
-                  s = s.replace(
-                      "plugins {",
-                      "plugins {\n    id 'com.google.gms.google-services' version '4.4.2'",
-                      1
-                  )
 
           p.write_text(s)
           PY
@@ -163,8 +136,7 @@ jobs:
           if "android.permission.ACCESS_FINE_LOCATION" not in s:
               s = s.replace(
                   "<application",
-                  permissions + "\n    <application",
-                  1
+                  permissions + "\n    <application", 1
               )
 
           p.write_text(s)
@@ -177,14 +149,18 @@ jobs:
           python3 - <<'PY'
           import os
           from pathlib import Path
+          import xml.sax.saxutils as xml
+
+          key = os.environ.get("GOOGLE_MAPS_API_KEY", "")
+          if not key:
+              raise SystemExit("Google Maps API key is missing")
 
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          key = os.environ["GOOGLE_MAPS_API_KEY"]
 
           meta = (
               '<meta-data android:name="com.google.android.geo.API_KEY" '
-              f'android:value="{key}"/>'
+              f'android:value="{xml.escape(key)}"/>'
           )
 
           if "com.google.android.geo.API_KEY" not in s:
@@ -199,21 +175,51 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      # Decode your original Chakaria Taxi Keystore
       - name: Setup Chakaria Taxi Release Keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          set -e
+
           mkdir -p android/app
+
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Keystore Base64 is missing"
+            exit 1
+          fi
 
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode \
             > android/app/chakaria-upload-key.jks
 
           test -s android/app/chakaria-upload-key.jks
 
-          echo "Chakaria Taxi Keystore is ready"
+          echo "Keystore file created successfully"
 
-      # Configure release signing
+      - name: Verify Keystore and Alias
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -e
+
+          if [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "Keystore password is missing"
+            exit 1
+          fi
+
+          if [ -z "$ANDROID_KEY_ALIAS" ]; then
+            echo "Keystore alias is missing"
+            exit 1
+          fi
+
+          keytool -list \
+            -keystore android/app/chakaria-upload-key.jks \
+            -storetype PKCS12 \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS"
+
+          echo "Keystore and Alias verification successful"
+
       - name: Configure Release Signing
         run: |
           python3 - <<'PY'
@@ -227,9 +233,10 @@ jobs:
               signingConfigs {
                   create("release") {
                       storeFile = file("chakaria-upload-key.jks")
+                      storeType = "PKCS12"
                       storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
                       keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                      keyPassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
                   }
               }
           '''
@@ -246,22 +253,32 @@ jobs:
               s
           )
 
-          if not re.search(
-              r'buildTypes\s*\{\s*release\s*\{[^}]*signingConfig\s*=\s*signingConfigs\.getByName\("release"\)',
-              s,
-              re.DOTALL
-          ):
-              s, n = re.subn(
-                  r'(buildTypes\s*\{\s*release\s*\{)',
-                  r'\1\n            signingConfig = signingConfigs.getByName("release")',
-                  s,
-                  count=1
+          pattern = (
+              r'(buildTypes\s*\{\s*release\s*\{)'
+          )
+
+          match = re.search(pattern, s)
+
+          if not match:
+              raise SystemExit("Release build type not found")
+
+          release_start = match.end()
+          release_end = s.find("\n        }", release_start)
+
+          if release_end == -1:
+              raise SystemExit("Release block end not found")
+
+          release_block = s[release_start:release_end]
+
+          if 'getByName("release")' not in release_block:
+              s = (
+                  s[:release_start]
+                  + '\n            signingConfig = signingConfigs.getByName("release")'
+                  + s[release_start:]
               )
-              if n == 0:
-                  raise SystemExit("Release build type not found")
 
           p.write_text(s)
-          print("Release signing configured")
+          print("PKCS12 release signing configured")
           PY
 
       - name: Build APK
@@ -269,18 +286,27 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: flutter build apk --release
+        run: |
+          set -e
+
+          if [ "$ANDROID_KEYSTORE_PASSWORD" != "$ANDROID_KEY_PASSWORD" ]; then
+            echo "PKCS12 password mismatch"
+            exit 1
+          fi
+
+          flutter build apk --release
 
       - name: Generate SHA-1 Fingerprint
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew :app:signingReport
+        run: |
+          ./gradlew :app:signingReport
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: chakaria-taxi-passenger-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
