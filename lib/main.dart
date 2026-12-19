@@ -36,6 +36,8 @@ Future<void> main() async {
   FirebaseMessaging.onBackgroundMessage(
    firebaseMessagingBackgroundHandler,
   );
+
+  await NotificationService.initialize();
   
   runApp(const ChakariaTaxi());
 }
