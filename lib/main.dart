@@ -27,6 +27,14 @@ class NotificationService {
 
     await local.initialize(settings);
   }
+    
+  Future<void> requestPermission() async {
+    await FirebaseMessaging.instance.requestPermission(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+  }
 }
 
 Future<void> main() async {
