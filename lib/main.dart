@@ -70,6 +70,7 @@ Future<void> main() async {
 
   await NotificationService.initialize();
   await NotificationService.requestPermission();
+  NotificationService.listenForegroundMessages();
   
   runApp(const ChakariaTaxi());
 }
