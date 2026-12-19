@@ -129,6 +129,8 @@ void openPage(BuildContext context, Widget page) {
 
 Future<Widget> getPostLoginPage(User user) async {
   final doc = await db.collection('users').doc(user.uid).get();
+  
+  await NotificationService.saveTokenForUser(user);
 
   if (doc.exists) {
     return const HomePage();
