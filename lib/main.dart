@@ -46,6 +46,7 @@ Future<void> main() async {
   );
 
   await NotificationService.initialize();
+  await NotificationService.requestPermission();
   
   runApp(const ChakariaTaxi());
 }
