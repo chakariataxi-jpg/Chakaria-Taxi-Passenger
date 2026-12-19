@@ -140,8 +140,30 @@ jobs:
               )
 
           p.write_text(s)
-          PY
+          PPY
+          
+      - name: Add Notification Permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
 
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+
+          permission = """
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+          """
+
+          if "android.permission.POST_NOTIFICATIONS" not in s:
+              s = s.replace(
+                  "<application",
+                  permission + "\n    <application", 1
+              )
+
+          p.write_text(s)
+          print("Notification permission added")
+          PY
+         
       - name: Add Google Maps API Key
         env:
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
