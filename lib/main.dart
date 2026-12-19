@@ -58,6 +58,30 @@ class NotificationService {
       );
     });
   }
+
+   static Future<void> saveTokenForUser(User user) async {
+    final token = await FirebaseMessaging.instance.getToken();
+
+    if (token == null) return;
+
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .set({
+      'fcmToken': token,
+      'tokenUpdatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+
+    FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .set({
+        'fcmToken': newToken,
+        'tokenUpdatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    });
+  }
 }
 
 Future<void> main() async {
