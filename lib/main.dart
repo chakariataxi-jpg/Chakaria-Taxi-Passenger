@@ -3036,7 +3036,7 @@ class NotificationsPage extends StatelessWidget {
       body: StreamBuilder<QuerySnapshot>(
         stream: db
             .collection('notifications')
-            .where('userId', isEqualTo: user.uid)
+            .where('userid', isEqualTo: user.uid)
             .snapshots(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
