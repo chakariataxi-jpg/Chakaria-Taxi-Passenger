@@ -140,7 +140,7 @@ jobs:
               )
 
           p.write_text(s)
-          PPY
+          PY
           
       - name: Add Notification Permission
         run: |
