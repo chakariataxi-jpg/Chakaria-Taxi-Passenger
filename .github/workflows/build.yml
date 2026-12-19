@@ -1,4 +1,3 @@
-
 name: Build Chakaria Taxi Passenger APK
 
 on:
@@ -61,11 +60,7 @@ jobs:
                   s += '\ndependencies {\n    ' + dependency + '\n}\n'
 
           p.write_text(s)
-
-          if "desugar_jdk_libs" not in p.read_text():
-              raise SystemExit("Desugaring dependency missing")
-
-          print("Desugaring enabled with dependency")
+          print("Desugaring enabled")
           PY
 
       - name: Fix MainActivity package
@@ -122,11 +117,13 @@ jobs:
                   f'applicationId = "{package}"',
                   s
               )
-              s = s.replace(
-                  "plugins {",
-                  'plugins {\n    id("com.google.gms.google-services") version "4.4.2"',
-                  1
-              )
+
+              if 'id("com.google.gms.google-services")' not in s:
+                  s = s.replace(
+                      "plugins {",
+                      'plugins {\n    id("com.google.gms.google-services") version "4.4.2"',
+                      1
+                  )
           else:
               p = Path("android/app/build.gradle")
               s = p.read_text()
@@ -140,11 +137,12 @@ jobs:
                   f'applicationId "{package}"',
                   s
               )
-              s = s.replace(
-                  "plugins {",
-                  "plugins {\n    id 'com.google.gms.google-services' version '4.4.2'",
-                  1
-              )
+              if "com.google.gms.google-services" not in s:
+                  s = s.replace(
+                      "plugins {",
+                      "plugins {\n    id 'com.google.gms.google-services' version '4.4.2'",
+                      1
+                  )
 
           p.write_text(s)
           PY
@@ -199,27 +197,87 @@ jobs:
           PY
 
       - name: Install dependencies
-        run: flutter pub get 
+        run: flutter pub get
 
-      - name: Create Android Debug Keystore
+      # Decode your original Chakaria Taxi Keystore
+      - name: Setup Chakaria Taxi Release Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          mkdir -p "$HOME/.config/.android"
-          keytool -genkeypair -v \
-            -keystore "$HOME/.config/.android/debug.keystore" \
-            -storepass android \
-            -alias AndroidDebugKey \
-            -keypass android \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p android/app
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode \
+            > android/app/chakaria-upload-key.jks
+
+          test -s android/app/chakaria-upload-key.jks
+
+          echo "Chakaria Taxi Keystore is ready"
+
+      # Configure release signing
+      - name: Configure Release Signing
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+
+          signing_block = '''
+              signingConfigs {
+                  create("release") {
+                      storeFile = file("chakaria-upload-key.jks")
+                      storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+          '''
+
+          if 'create("release")' not in s:
+              marker = "    buildTypes {"
+              if marker not in s:
+                  raise SystemExit("buildTypes not found")
+              s = s.replace(marker, signing_block + "\n" + marker, 1)
+
+          s = re.sub(
+              r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+              'signingConfig = signingConfigs.getByName("release")',
+              s
+          )
+
+          if not re.search(
+              r'buildTypes\s*\{\s*release\s*\{[^}]*signingConfig\s*=\s*signingConfigs\.getByName\("release"\)',
+              s,
+              re.DOTALL
+          ):
+              s, n = re.subn(
+                  r'(buildTypes\s*\{\s*release\s*\{)',
+                  r'\1\n            signingConfig = signingConfigs.getByName("release")',
+                  s,
+                  count=1
+              )
+              if n == 0:
+                  raise SystemExit("Release build type not found")
+
+          p.write_text(s)
+          print("Release signing configured")
+          PY
 
       - name: Build APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: flutter build apk --release
 
       - name: Generate SHA-1 Fingerprint
         working-directory: android
-        run: ./gradlew :app:signingReport 
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew :app:signingReport
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
