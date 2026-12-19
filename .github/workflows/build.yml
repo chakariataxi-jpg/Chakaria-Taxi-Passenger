@@ -188,7 +188,7 @@ jobs:
           import base64
           from pathlib import Path
 
-          value = os.environ.get("ANDROID_KEYSTORE_BASE64", "").strip()
+          value = "".join(os.environ.get("ANDROID_KEYSTORE_BASE64", "").split())
 
           if not value:
               raise SystemExit("Keystore Base64 is missing")
