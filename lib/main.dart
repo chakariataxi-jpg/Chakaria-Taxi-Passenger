@@ -13,6 +13,22 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
 }
 
+class NotificationService {
+  static final FlutterLocalNotificationsPlugin local =
+      FlutterLocalNotificationsPlugin();
+
+  static Future<void> initialize() async {
+    const androidSettings =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+
+    const settings = InitializationSettings(
+      android: androidSettings,
+    );
+
+    await local.initialize(settings);
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
