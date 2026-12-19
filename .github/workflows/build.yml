@@ -29,6 +29,37 @@ jobs:
       - name: Create Android project
         run: flutter create --platforms=android .
 
+      - name: Enable Android Desugaring
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+
+          if "isCoreLibraryDesugaringEnabled" not in s:
+              s, n = re.subn(
+                  r'(compileOptions\s*\{)',
+                  r'\1\n        isCoreLibraryDesugaringEnabled = true',
+                  s,
+                  count=1
+              )
+              if n == 0:
+                  raise SystemExit("compileOptions not found")
+
+          if "desugar_jdk_libs" not in s:
+              s = re.sub(
+                  r'(dependencies\s*\{)',
+                  r'\1\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
+                  s,
+                  count=1
+              )
+
+          p.write_text(s)
+          print("Desugaring enabled")
+          PY
+
       - name: Fix MainActivity package
         run: |
           python3 - <<'PY'
