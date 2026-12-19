@@ -16,6 +16,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp();
+
+  FirebaseMessaging.onBackgroundMessage(
+   firebaseMessagingBackgroundHandler,
+  );
+  
   runApp(const ChakariaTaxi());
 }
 
