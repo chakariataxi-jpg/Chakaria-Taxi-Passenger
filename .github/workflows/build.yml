@@ -48,16 +48,24 @@ jobs:
               if n == 0:
                   raise SystemExit("compileOptions not found")
 
+          dependency = 'coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")'
+
           if "desugar_jdk_libs" not in s:
-              s = re.sub(
+              s, n = re.subn(
                   r'(dependencies\s*\{)',
-                  r'\1\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")',
+                  lambda m: m.group(1) + '\n    ' + dependency,
                   s,
                   count=1
               )
+              if n == 0:
+                  s += '\ndependencies {\n    ' + dependency + '\n}\n'
 
           p.write_text(s)
-          print("Desugaring enabled")
+
+          if "desugar_jdk_libs" not in p.read_text():
+              raise SystemExit("Desugaring dependency missing")
+
+          print("Desugaring enabled with dependency")
           PY
 
       - name: Fix MainActivity package
