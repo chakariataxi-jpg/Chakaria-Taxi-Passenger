@@ -35,6 +35,29 @@ class NotificationService {
       sound: true,
     );
   }
+  
+   static void listenForegroundMessages() {
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+      final notification = message.notification;
+
+      if (notification == null) return;
+
+      await local.show(
+        message.hashCode,
+        notification.title ?? 'Chakaria Taxi',
+        notification.body ?? '',
+        const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'chakaria_taxi_channel',
+            'Chakaria Taxi Notifications',
+            channelDescription: 'Ride and app notifications',
+            importance: Importance.max,
+            priority: Priority.high,
+          ),
+        ),
+      );
+    });
+  }
 }
 
 Future<void> main() async {
