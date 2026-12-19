@@ -227,7 +227,7 @@ jobs:
           keytool -list \
             -keystore android/app/chakaria-upload-key.jks \
             -storetype PKCS12 \
-            -storepass "$AND_KEYSTORE_PASSWORD" \
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
             -alias "$ANDROID_KEY_ALIAS"
 
           echo "Keystore and Alias verification successful"
