@@ -174,7 +174,7 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
-
+      
       - name: Setup Chakaria Taxi Release Keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -183,17 +183,29 @@ jobs:
 
           mkdir -p android/app
 
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "Keystore Base64 is missing"
-            exit 1
-          fi
+          python3 - <<'PY'
+          import os
+          import base64
+          from pathlib import Path
 
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode \
-            > android/app/chakaria-upload-key.jks
+          value = os.environ.get("ANDROID_KEYSTORE_BASE64", "").strip()
+
+          if not value:
+              raise SystemExit("Keystore Base64 is missing")
+
+          try:
+              data = base64.b64decode(value, validate=True)
+          except Exception:
+              raise SystemExit("GitHub Secret contains invalid Base64")
+
+          Path("android/app/chakaria-upload-key.jks").write_bytes(data)
+
+          print("Keystore decoded successfully")
+          print("Keystore size:", len(data), "bytes")
+          PY
 
           test -s android/app/chakaria-upload-key.jks
 
-          echo "Keystore file created successfully"
 
       - name: Verify Keystore and Alias
         env:
@@ -215,7 +227,7 @@ jobs:
           keytool -list \
             -keystore android/app/chakaria-upload-key.jks \
             -storetype PKCS12 \
-            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -storepass "$AND_KEYSTORE_PASSWORD" \
             -alias "$ANDROID_KEY_ALIAS"
 
           echo "Keystore and Alias verification successful"
