@@ -3034,12 +3034,12 @@ class NotificationsPage extends StatelessWidget {
         foregroundColor: Colors.white,
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: db
-            .collection('notifications')
+        stream:           .collection('notifications')
             .where('userid', isEqualTo: user.uid)
             .snapshots(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          if (snapshot.connectionState ==
+              ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(),
             );
@@ -3051,7 +3051,31 @@ class NotificationsPage extends StatelessWidget {
             );
           }
 
-          final notices = snapshot.data?.docs ?? [];
+          final notices =
+              List<QueryDocumentSnapshot>.from(
+            snapshot.data?.docs ?? [],
+          );
+
+          notices.sort((a, b) {
+            final aData =
+                a.data() as Map<String, dynamic>;
+            final bData =
+                b.data() as Map<String, dynamic>;
+
+            final aTime =
+                aData['createdat'] is Timestamp
+                    ? (aData['createdat'] as Timestamp)
+                        .millisecondsSinceEpoch
+                    : 0;
+
+            final bTime =
+                bData['createdat'] is Timestamp
+                    ? (bData['createdat'] as Timestamp)
+                        .millisecondsSinceEpoch
+                    : 0;
+
+            return bTime.compareTo(aTime);
+          });
 
           if (notices.isEmpty) {
             return const Center(
@@ -3063,17 +3087,52 @@ class NotificationsPage extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             itemCount: notices.length,
             itemBuilder: (context, index) {
-              final data = notices[index].data()
-                  as Map<String, dynamic>;
+              final notice = notices[index];
+              final data =
+                  notice.data() as Map<String, dynamic>;
+
+              final isRead = data['isread'] == true;
 
               return Card(
+                color: isRead
+                    ? null
+                    : green.withValues(alpha: 0.08),
                 child: ListTile(
-                  leading: const Icon(
-                    Icons.notifications_active,
+             leading: Icon(
+                    isRead
+                        ? Icons.notifications
+                        : Icons.notifications_active,
                     color: green,
                   ),
-                  title: Text(data['title'] ?? 'নতুন নোটিফিকেশন'),
-                  subtitle: Text(data['message'] ?? ''),
+                  title: Text(
+                    data['title']?.toString() ??
+                        'নতুন নোটিফিকেশন',
+                    style: TextStyle(
+                      fontWeight: isRead
+                          ? FontWeight.normal
+                          : FontWeight.bold,
+                    ),
+                  ),
+                  subtitle: Text(
+                    data['message']?.toString() ?? '',
+                  ),
+                  trailing: isRead
+                      ? const Icon(Icons.done)
+                      : const Icon(
+                          Icons.circle,
+                          color: green,
+                          size: 10,
+                        ),
+                  onTap: () async {
+                    if (!isRead) {
+                      await db
+                          .collection('notifications')
+                          .doc(notice.id)
+                          .update({
+                        'isread': true,
+                      });
+                    }
+                  },
                 ),
               );
             },
