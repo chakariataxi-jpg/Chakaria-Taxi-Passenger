@@ -59,6 +59,69 @@ class NotificationService {
         ),
       );
     });
+   }
+  
+   static final Map<String, String> lastRideStatus = {};
+
+   static Future<void> showRideStatus(
+     String bookingId,
+     String status,
+   ) async {
+     final previousStatus = lastRideStatus[bookingId];
+
+     // প্রথমবারের স্ট্যাটাসে নোটিফিকেশন নয়
+     if (previousStatus == null) {
+       lastRideStatus[bookingId] = status;
+       return;
+     }
+
+     // একই স্ট্যাটাসে বারবার নোটিফিকেশন নয়
+     if (previousStatus == status) return;
+
+     lastRideStatus[bookingId] = status;
+
+     String title = 'Chakaria Taxi';
+     String message = '';
+
+     switch (status) {
+       case 'accepted':
+         title = 'ড্রাইভার বুকিং গ্রহণ করেছেন';
+         message = 'আপনার ড্রাইভার রাইড গ্রহণ করেছেন।';
+         break;
+
+       case 'started':
+         title = 'যাত্রা শুরু হয়েছে';
+         message = 'আপনার যাত্রা শুরু হয়েছে।';
+         break;
+
+       case 'completed':
+         title = 'যাত্রা সম্পন্ন হয়েছে';
+         message = 'আপনার যাত্রা সম্পন্ন হয়েছে।';
+         break;
+
+       case 'cancelled':
+         title = 'রাইড বাতিল হয়েছে';
+         message = 'আপনার বুকিং বাতিল হয়েছে।';
+         break;
+
+       default:
+         return;
+     }
+
+     await local.show(
+       bookingId.hashCode ^ status.hashCode,
+       title,
+       message,
+       const NotificationDetails(
+         android: AndroidNotificationDetails(
+           'chakaria_taxi_channel',
+           'Chakaria Taxi Notifications',
+           channelDescription: 'Ride status notifications',
+           importance: Importance.max,
+           priority: Priority.high,
+         ),
+       ),
+    );
   }
 
    static Future<void> saveTokenForUser(User user) async {
@@ -1996,6 +2059,12 @@ class FindingPage extends StatelessWidget {
           }
 
           final status = ride['status'] ?? 'requested';
+
+          NotificationService.showRideStatus(
+           bookingId,
+           status,
+          );
+          
           final latitude = ride['currentLatitude'];
           final longitude = ride['currentLongitude'];
 
