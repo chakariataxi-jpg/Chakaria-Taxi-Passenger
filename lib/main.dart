@@ -3047,8 +3047,14 @@ class NotificationsPage extends StatelessWidget {
           }
 
           if (snapshot.hasError) {
-            return const Center(
-              child: Text('নোটিফিকেশন লোড করা যায়নি।'),
+           return Center(
+            child: Padding(
+             padding: const EdgeInsets.all(16),
+              child: Text(
+               'Error: ${snapshot.error}',
+                 textAlign: TextAlign.center,
+               ),
+              ),
             );
           }
 
