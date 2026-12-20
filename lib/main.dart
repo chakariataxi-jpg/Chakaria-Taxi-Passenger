@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -590,6 +591,10 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final fromController = TextEditingController();
   final toController = TextEditingController();
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>?
+    rideSubscription;
+
+  bool firstRideSnapshot = true;
   final List<String> destinationList = [
   // =========================
   // চকরিয়া পৌরসভা ও পরিচিত স্থান
@@ -1142,10 +1147,56 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
-    fromController.dispose();
-    toController.dispose();
+   rideSubscription?.cancel();
+
+   fromController.dispose();
+   toController.dispose();
+
     super.dispose();
   }
+  
+  @override
+  void initState() {
+   super.initState();
+
+   final user = FirebaseAuth.instance.currentUser;
+
+   if (user == null) return;
+
+   rideSubscription = db
+      .collection('booking')
+      .where('passengerId', isEqualTo: user.uid)
+      .snapshots()
+      .listen((snapshot) {
+    if (firstRideSnapshot) {
+      for (final doc in snapshot.docs) {
+        final status = doc.data()['status'] ?? 'requested';
+
+        NotificationService.lastRideStatus[doc.id] = status;
+      }
+
+      firstRideSnapshot = false;
+      return;
+    }
+
+    for (final change in snapshot.docChanges) {
+    final status =
+      change.doc.data()?['status'] ?? 'requested';
+
+    if (change.type == DocumentChangeType.added) {
+      NotificationService.lastRideStatus[change.doc.id] =
+        status;
+    }
+
+    if (change.type == DocumentChangeType.modified) {
+      NotificationService.showRideStatus(
+        change.doc.id,
+        status,
+       );
+      }
+     }
+  });
+}
 
   @override
   Widget build(BuildContext context) {
@@ -2059,11 +2110,6 @@ class FindingPage extends StatelessWidget {
           }
 
           final status = ride['status'] ?? 'requested';
-
-          NotificationService.showRideStatus(
-           bookingId,
-           status,
-          );
           
           final latitude = ride['currentLatitude'];
           final longitude = ride['currentLongitude'];
