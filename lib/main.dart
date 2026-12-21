@@ -21,15 +21,28 @@ class NotificationService {
       FlutterLocalNotificationsPlugin();
 
   static Future<void> initialize() async {
-    const androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+  const androidSettings =
+      AndroidInitializationSettings('@mipmap/ic_launcher');
 
-    const settings = InitializationSettings(
-      android: androidSettings,
-    );
+  const settings = InitializationSettings(
+    android: androidSettings,
+  );
 
-    await local.initialize(settings);
-  }
+  await local.initialize(
+    settings,
+    onDidReceiveNotificationResponse: (response) {
+      final bookingId = response.payload;
+
+      if (bookingId == null || bookingId.isEmpty) return;
+
+      navigatorKey.currentState?.push(
+        MaterialPageRoute(
+          builder: (_) => FindingPage(bookingId: bookingId),
+        ),
+      );
+    },
+  );
+}
     
   static Future<void> requestPermission() async {
     await FirebaseMessaging.instance.requestPermission(
@@ -58,6 +71,7 @@ class NotificationService {
             priority: Priority.high,
           ),
         ),
+        payload: bookingId,
       );
     });
    }
@@ -166,6 +180,8 @@ Future<void> main() async {
 }
 
 const green = Color(0xFF168A52);
+final GlobalKey<NavigatorState> navigatorKey =
+    GlobalKey<NavigatorState>();
 final FirebaseFirestore db = FirebaseFirestore.instance;
 
 class ChakariaTaxi extends StatelessWidget {
@@ -174,6 +190,7 @@ class ChakariaTaxi extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'Chakaria Taxi',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
