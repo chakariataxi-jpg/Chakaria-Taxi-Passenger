@@ -59,19 +59,19 @@ class NotificationService {
       if (notification == null) return;
 
       await local.show(
-        message.hashCode,
-        notification.title ?? 'Chakaria Taxi',
-        notification.body ?? '',
-        const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'chakaria_taxi_channel',
-            'Chakaria Taxi Notifications',
-            channelDescription: 'Ride and app notifications',
-            importance: Importance.max,
-            priority: Priority.high,
-          ),
-        ),
-        payload: bookingId,
+       bookingId.hashCode ^ status.hashCode,
+       title,
+       message,
+       const NotificationDetails(
+         android: AndroidNotificationDetails(
+           'chakaria_taxi_channel',
+           'Chakaria Taxi Notifications',
+           channelDescription: 'Ride status notifications',
+           importance: Importance.max,
+           priority: Priority.high,
+         ),
+       ),
+       payload: bookingId,
       );
     });
    }
