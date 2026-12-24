@@ -1,0 +1,156 @@
+
+name: Chakaria Taxi Push Notifications
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: chakaria-taxi-notifications
+  cancel-in-progress: false
+
+jobs:
+  send-notifications:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Authenticate with Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: 'projects/990891977393/locations/global/workloadIdentityPools/chakaria-taxi-github/providers/github-actions'
+          service_account: 'chakaria-taxi-github-actions@chakaria-taxi.iam.gserviceaccount.com'
+
+      - name: Install Firebase Admin
+        run: npm install firebase-admin
+
+      - name: Send Passenger Notifications
+        run: |
+          cat > notify.js <<'EOF'
+          const admin = require('firebase-admin');
+
+          admin.initializeApp({
+            credential: admin.credential.applicationDefault(),
+          });
+
+          const db = admin.firestore();
+          const messaging = admin.messaging();
+
+          async function main() {
+            const cutoff = new Date(Date.now() - 15 * 60 * 1000);
+
+            const snapshot = await db.collection('booking')
+              .where('updatedAt', '>=', cutoff)
+              .get();
+
+            const messages = {
+              accepted: [
+                'ড্রাইভার বুকিং গ্রহণ করেছেন',
+                'আপনার ড্রাইভার রাইড গ্রহণ করেছেন।'
+              ],
+              started: [
+                'যাত্রা শুরু হয়েছে',
+                'আপনার যাত্রা শুরু হয়েছে।'
+              ],
+              completed: [
+                'যাত্রা সম্পন্ন হয়েছে',
+                'আপনার যাত্রা সম্পন্ন হয়েছে।'
+              ],
+              cancelled: [
+                'রাইড বাতিল হয়েছে',
+                'আপনার বুকিং বাতিল হয়েছে।'
+              ],
+            };
+
+            for (const doc of snapshot.docs) {
+              const ride = doc.data();
+              const status = ride.status;
+
+              if (!messages[status] || !ride.passengerId) {
+                continue;
+              }
+
+              const userDoc = await db.collection('users')
+                .doc(ride.passengerId)
+                .get();
+
+              if (!userDoc.exists) continue;
+
+              const token = userDoc.data().fcmToken;
+              if (!token) continue;
+
+              const claimed = await db.runTransaction(
+                async (transaction) => {
+                  const fresh = await transaction.get(doc.ref);
+
+                  if (!fresh.exists ||
+                      fresh.data().status !== status ||
+                      fresh.data().notificationSentStatus === status) {
+                    return false;
+                  }
+
+                  transaction.update(doc.ref, {
+                    notificationSentStatus: status,
+                  });
+
+                  return true;
+                }
+              );
+
+              if (!claimed) continue;
+
+              try {
+                await messaging.send({
+                  token: token,
+                  notification: {
+                    title: messages[status][0],
+                    body: messages[status][1],
+                  },
+                  data: {
+                    bookingId: doc.id,
+                    status: status,
+                  },
+                });
+
+                console.log(
+                  'Notification sent:',
+                  doc.id,
+                  status
+                );
+
+              } catch (error) {
+                await doc.ref.update({
+                  notificationSentStatus:
+                    admin.firestore.FieldValue.delete(),
+                });
+
+                console.error(
+                  'Notification failed:',
+                  doc.id,
+                  error.message
+                );
+              }
+            }
+          }
+
+          main()
+            .then(() => process.exit(0))
+            .catch(error => {
+              console.error(error);
+              process.exit(1);
+            });
+          EOF
+
+          node notify.js
