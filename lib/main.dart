@@ -1378,68 +1378,78 @@ class _LocationPageState extends State<LocationPage> {
   }
 
   // জায়গার নাম দিয়ে লোকেশন খোঁজা
-  Future<LatLng?> searchLocation(String place) async {
-    final directPoint = parseCoordinates(place);
 
-    if (directPoint != null) {
-      return directPoint;
-    }
+Future<LatLng?> searchLocation(String place) async {
+  final directPoint = parseCoordinates(place);
 
-    final queries = [
-      place,
-      '$place, Chakaria',
-      '$place, Cox\'s Bazar, Bangladesh',
-      '$place, Bangladesh',
-    ];
+  if (directPoint != null) {
+    return directPoint;
+  }
 
-    for (final query in queries) {
-      try {
-        final url = Uri.https(
-          'nominatim.openstreetmap.org',
-          '/search',
-          {
-            'q': query,
-            'format': 'jsonv2',
-            'limit': '3',
-            'countrycodes': 'bd',
-          },
-        );
+  final queries = [
+    '$place, Chakaria, Cox\'s Bazar, Bangladesh',
+    '$place, Pekua, Cox\'s Bazar, Bangladesh',
+    '$place, Maheshkhali, Cox\'s Bazar, Bangladesh',
+    '$place, Matarbari, Maheshkhali, Bangladesh',
+    '$place, Kutubdia, Cox\'s Bazar, Bangladesh',
+    '$place, Cox\'s Bazar, Bangladesh',
+    '$place, Bangladesh',
+  ];
 
-        final response = await http.get(
-          url,
-          headers: {
-            'User-Agent': 'ChakariaTaxiPassenger/1.0',
-          },
-        ).timeout(const Duration(seconds: 15));
+  for (final query in queries) {
+    try {
+      final url = Uri.https(
+        'photon.komoot.io',
+        '/api/',
+        {
+          'q': query,
+          'limit': '5',
+          'lat': '21.7595',
+          'lon': '92.0776',
+          'lang': 'en',
+        },
+      );
 
-        if (response.statusCode == 200) {
-          final data = jsonDecode(response.body);
+      final response = await http.get(url).timeout(
+        const Duration(seconds: 15),
+      );
 
-          if (data is List && data.isNotEmpty) {
-            final lat = double.tryParse(
-              data[0]['lat'].toString(),
-            );
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+
+        final features = data['features'];
+
+        if (features is List && features.isNotEmpty) {
+          for (final feature in features) {
+            final coordinates =
+                feature['geometry']['coordinates'];
 
             final lon = double.tryParse(
-              data[0]['lon'].toString(),
+              coordinates[0].toString(),
             );
 
-            if (lat != null && lon != null) {
+            final lat = double.tryParse(
+              coordinates[1].toString(),
+            );
+
+            if (lat != null &&
+                lon != null &&
+                lat >= 21.0 &&
+                lat <= 22.5 &&
+                lon >= 91.0 &&
+                lon <= 93.0) {
               return LatLng(lat, lon);
             }
           }
         }
-      } catch (_) {
-        // পরের অনুসন্ধান চেষ্টা করবে
       }
-
-      await Future.delayed(
-        const Duration(seconds: 1),
-      );
+    } catch (_) {
+      // পরের অনুসন্ধান চেষ্টা করবে
     }
-
-    return null;
   }
+
+  return null;
+}
 
   // রাস্তার রুট বের করা
   Future<void> loadRoute() async {
