@@ -1378,7 +1378,6 @@ class _LocationPageState extends State<LocationPage> {
   }
 
   // জায়গার নাম দিয়ে লোকেশন খোঁজা
-
 Future<LatLng?> searchLocation(String place) async {
   final directPoint = parseCoordinates(place);
 
@@ -1386,66 +1385,50 @@ Future<LatLng?> searchLocation(String place) async {
     return directPoint;
   }
 
-  final queries = [
-    '$place, Chakaria, Cox\'s Bazar, Bangladesh',
-    '$place, Pekua, Cox\'s Bazar, Bangladesh',
-    '$place, Maheshkhali, Cox\'s Bazar, Bangladesh',
-    '$place, Matarbari, Maheshkhali, Bangladesh',
-    '$place, Kutubdia, Cox\'s Bazar, Bangladesh',
-    '$place, Cox\'s Bazar, Bangladesh',
-    '$place, Bangladesh',
-  ];
+  try {
+    final url = Uri.https(
+      'nominatim.openstreetmap.org',
+      '/search',
+      {
+        'q': '$place, Cox\'s Bazar, Bangladesh',
+        'format': 'jsonv2',
+        'limit': '5',
+        'countrycodes': 'bd',
+        'viewbox': '91.0,22.5,93.0,21.0',
+        'bounded': '1',
+      },
+    );
 
-  for (final query in queries) {
-    try {
-      final url = Uri.https(
-        'photon.komoot.io',
-        '/api/',
-        {
-          'q': query,
-          'limit': '5',
-          'lat': '21.7595',
-          'lon': '92.0776',
-          'lang': 'en',
-        },
-      );
+    final response = await http.get(
+      url,
+      headers: {
+        'User-Agent':
+            'ChakariaTaxiPassenger/1.0',
+        'Accept': 'application/json',
+      },
+    ).timeout(const Duration(seconds: 20));
 
-      final response = await http.get(url).timeout(
-        const Duration(seconds: 15),
-      );
+    if (response.statusCode == 200) {
+      final results = jsonDecode(response.body);
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
+      if (results is List && results.isNotEmpty) {
+        for (final item in results) {
+          final lat = double.tryParse(item['lat'].toString());
+          final lon = double.tryParse(item['lon'].toString());
 
-        final features = data['features'];
-
-        if (features is List && features.isNotEmpty) {
-          for (final feature in features) {
-            final coordinates =
-                feature['geometry']['coordinates'];
-
-            final lon = double.tryParse(
-              coordinates[0].toString(),
-            );
-
-            final lat = double.tryParse(
-              coordinates[1].toString(),
-            );
-
-            if (lat != null &&
-                lon != null &&
-                lat >= 21.0 &&
-                lat <= 22.5 &&
-                lon >= 91.0 &&
-                lon <= 93.0) {
-              return LatLng(lat, lon);
-            }
+          if (lat != null &&
+              lon != null &&
+              lat >= 21.0 &&
+              lat <= 22.5 &&
+              lon >= 91.0 &&
+              lon <= 93.0) {
+            return LatLng(lat, lon);
           }
         }
       }
-    } catch (_) {
-      // পরের অনুসন্ধান চেষ্টা করবে
     }
+  } catch (e) {
+    debugPrint('Location search error: $e');
   }
 
   return null;
