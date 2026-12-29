@@ -1385,16 +1385,31 @@ Future<LatLng?> searchLocation(String place) async {
     return directPoint;
   }
 
+  final searchName = place.trim();
+
+  if (searchName.isEmpty) {
+    return null;
+  }
+
+  // কক্সবাজার জেলার আনুমানিক ভৌগোলিক সীমা
+  bool isInsideCoxBazar(double lat, double lon) {
+    return lat >= 20.5 &&
+        lat <= 22.5 &&
+        lon >= 91.5 &&
+        lon <= 92.8;
+  }
+
+  // প্রথমে Nominatim দিয়ে খোঁজা
   try {
     final url = Uri.https(
       'nominatim.openstreetmap.org',
       '/search',
       {
-        'q': '$place, Cox\'s Bazar, Bangladesh',
+        'q': '$searchName, Cox\'s Bazar, Bangladesh',
         'format': 'jsonv2',
-        'limit': '5',
+        'limit': '10',
         'countrycodes': 'bd',
-        'viewbox': '91.0,22.5,93.0,21.0',
+        'viewbox': '91.5,22.5,92.8,20.5',
         'bounded': '1',
       },
     );
@@ -1402,8 +1417,7 @@ Future<LatLng?> searchLocation(String place) async {
     final response = await http.get(
       url,
       headers: {
-        'User-Agent':
-            'ChakariaTaxiPassenger/1.0',
+        'User-Agent': 'ChakariaTaxiPassenger/1.0',
         'Accept': 'application/json',
       },
     ).timeout(const Duration(seconds: 20));
@@ -1411,24 +1425,79 @@ Future<LatLng?> searchLocation(String place) async {
     if (response.statusCode == 200) {
       final results = jsonDecode(response.body);
 
-      if (results is List && results.isNotEmpty) {
+      if (results is List) {
         for (final item in results) {
-          final lat = double.tryParse(item['lat'].toString());
-          final lon = double.tryParse(item['lon'].toString());
+          final lat = double.tryParse(
+            item['lat'].toString(),
+          );
+          final lon = double.tryParse(
+            item['lon'].toString(),
+          );
 
           if (lat != null &&
               lon != null &&
-              lat >= 21.0 &&
-              lat <= 22.5 &&
-              lon >= 91.0 &&
-              lon <= 93.0) {
+              isInsideCoxBazar(lat, lon)) {
             return LatLng(lat, lon);
           }
         }
       }
     }
   } catch (e) {
-    debugPrint('Location search error: $e');
+    debugPrint('Nominatim error: $e');
+  }
+
+  // Nominatim-এ না পেলে Photon দিয়ে খোঁজা
+  try {
+    final url = Uri.https(
+      'photon.komoot.io',
+      '/api/',
+      {
+        'q': '$searchName, Cox\'s Bazar, Bangladesh',
+        'limit': '10',
+        'lat': '21.7595',
+        'lon': '92.0776',
+        'lang': 'en',
+      },
+    );
+
+    final response = await http.get(
+      url,
+      headers: {
+        'User-Agent': 'ChakariaTaxiPassenger/1.0',
+        'Accept': 'application/json',
+      },
+    ).timeout(const Duration(seconds: 20));
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body);
+      final features = data['features'];
+
+      if (features is List) {
+        for (final feature in features) {
+          final coordinates =
+              feature['geometry']['coordinates'];
+
+          if (coordinates is List &&
+              coordinates.length >= 2) {
+            final lon = double.tryParse(
+              coordinates[0].toString(),
+            );
+
+            final lat = double.tryParse(
+              coordinates[1].toString(),
+            );
+
+            if (lat != null &&
+                lon != null &&
+                isInsideCoxBazar(lat, lon)) {
+              return LatLng(lat, lon);
+            }
+          }
+        }
+      }
+    }
+  } catch (e) {
+    debugPrint('Photon error: $e');
   }
 
   return null;
