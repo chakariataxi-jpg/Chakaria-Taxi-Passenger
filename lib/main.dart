@@ -1380,6 +1380,12 @@ class _LocationPageState extends State<LocationPage> {
   // জায়গার নাম দিয়ে লোকেশন খোঁজা
 Future<LatLng?> searchLocation(String place) async {
   final directPoint = parseCoordinates(place);
+  // পুছলা পাড়া প্রাথমিক বিদ্যালয়
+if (place.trim() == 'পুছলা পাড়া' ||
+    place.trim() == 'পুছলা পাড়া প্রাথমিক বিদ্যালয়' ||
+    place.trim() == 'পুচ্ছালিয়া পাড়া প্রাথমিক বিদ্যালয়') {
+  return LatLng(21.7836467, 92.0257172);
+}
 
   if (directPoint != null) {
     return directPoint;
