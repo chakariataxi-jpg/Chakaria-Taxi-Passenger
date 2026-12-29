@@ -1379,17 +1379,27 @@ class _LocationPageState extends State<LocationPage> {
 
   // জায়গার নাম দিয়ে লোকেশন খোঁজা
 Future<LatLng?> searchLocation(String place) async {
-  final directPoint = parseCoordinates(place);
-  // পুছলা পাড়া প্রাথমিক বিদ্যালয়
-if (place.trim() == 'পুছলা পাড়া' ||
-    place.trim() == 'পুছলা পাড়া প্রাথমিক বিদ্যালয়' ||
-    place.trim() == 'পুচ্ছালিয়া পাড়া প্রাথমিক বিদ্যালয়') {
-  return LatLng(21.7836467, 92.0257172);
+final directPoint = parseCoordinates(place);
+
+if (directPoint != null) {
+  return directPoint;
 }
 
-  if (directPoint != null) {
-    return directPoint;
-  }
+// যাচাই করা জায়গাগুলোর কো-অর্ডিনেট
+final Map<String, LatLng> locationCoordinates = {
+  'পুচ্ছালিয়া পাড়া': LatLng(21.7836467, 92.0257172),
+  'পুচ্ছালিয়া পাড়া প্রাথমিক বিদ্যালয়':
+      LatLng(21.7836467, 92.0257172),
+  'পুচ্ছালিয়া পাড়া সরকারি প্রাথমিক বিদ্যালয়':
+      LatLng(21.7836467, 92.0257172),
+};
+
+// তালিকায় থাকলে সরাসরি সঠিক লোকেশন দেখাবে
+final searchKey = place.trim();
+
+if (locationCoordinates.containsKey(searchKey)) {
+  return locationCoordinates[searchKey];
+}
 
   final searchName = place.trim();
 
