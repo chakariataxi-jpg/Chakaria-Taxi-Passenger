@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:google_maps_flutter/google_maps_flutter.dart' as google_maps;
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -1340,10 +1341,15 @@ class _LocationPageState extends State<LocationPage> {
 
   final MapController mapController = MapController();
 
+  google_maps.GoogleMapController? googleMapController;
+
   LatLng? pickupPoint;
   LatLng? destinationPoint;
 
   List<LatLng> routePoints = [];
+
+  Set<google_maps.Marker> googleMarkers = {};
+  Set<google_maps.Polyline> googlePolylines = {};
 
   double? routeDistanceKm;
 
