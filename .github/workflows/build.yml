@@ -323,6 +323,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: |
           set -e
 
@@ -331,8 +332,9 @@ jobs:
             exit 1
           fi
 
-          flutter build apk --release
-
+                 flutter build apk --release \
+            --dart-define=GOOGLE_PLACES_API_KEY=$GOOGLE_MAPS_API_KEY
+          
       - name: Generate SHA-1 Fingerprint
         working-directory: android
         env:
