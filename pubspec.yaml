@@ -27,6 +27,9 @@ dependencies:
   flutter_map: ^8.2.2
   latlong2: ^0.9.1
 
+    # Google Maps
+  google_maps_flutter: ^2.20.1
+
   # GPS Location
   geolocator: ^14.0.2
 
