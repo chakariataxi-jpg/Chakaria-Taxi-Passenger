@@ -26,6 +26,9 @@ jobs:
         with:
           channel: stable
 
+      - name: Check Flutter Version
+        run: flutter --version
+
       - name: Create Android project
         run: flutter create --platforms=android .
 
