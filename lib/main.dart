@@ -1383,56 +1383,83 @@ class _LocationPageState extends State<LocationPage> {
     return LatLng(lat, lon);
   }
 
-  // জায়গার নাম দিয়ে লোকেশন খোঁজা
+  // জায়গার নাম দিয়ে লোকেশন খোঁজা 
 Future<LatLng?> searchLocation(String place) async {
-final directPoint = parseCoordinates(place);
-
-if (directPoint != null) {
-  return directPoint;
-}
-
-// যাচাই করা জায়গাগুলোর কো-অর্ডিনেট
-final Map<String, LatLng> locationCoordinates = {
-  'পুচ্ছালিয়া পাড়া': LatLng(21.7836467, 92.0257172),
-  'পুচ্ছালিয়া পাড়া প্রাথমিক বিদ্যালয়':
-      LatLng(21.7836467, 92.0257172),
-  'পুচ্ছালিয়া পাড়া সরকারি প্রাথমিক বিদ্যালয়':
-      LatLng(21.7836467, 92.0257172),
-};
-
-// তালিকায় থাকলে সরাসরি সঠিক লোকেশন দেখাবে
-final searchKey = place.trim();
-
-if (locationCoordinates.containsKey(searchKey)) {
-  return locationCoordinates[searchKey];
-}
-
   final searchName = place.trim();
 
-  if (searchName.isEmpty) {
-    return null;
+  if (searchName.isEmpty) return null;
+
+  // সরাসরি Latitude, Longitude দিলে
+  final directPoint = parseCoordinates(searchName);
+  if (directPoint != null) return directPoint;
+
+  // Google Places API
+  const googlePlacesApiKey =
+      String.fromEnvironment('GOOGLE_PLACES_API_KEY');
+
+  if (googlePlacesApiKey.isNotEmpty) {
+    try {
+      final url = Uri.https(
+        'places.googleapis.com',
+        '/v1/places:searchText',
+      );
+
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': googlePlacesApiKey,
+          'X-Goog-FieldMask': 'places.location',
+        },
+        body: jsonEncode({
+          'textQuery': '$searchName, Bangladesh',
+          'regionCode': 'bd',
+          'languageCode': 'bn',
+          'pageSize': 5,
+        }),
+      ).timeout(const Duration(seconds: 20));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final places = data['places'];
+
+        if (places is List && places.isNotEmpty) {
+          final location = places.first['location'];
+
+          if (location != null) {
+            final lat = double.tryParse(
+              location['latitude'].toString(),
+            );
+            final lon = double.tryParse(
+              location['longitude'].toString(),
+            );
+
+            if (lat != null && lon != null) {
+              return LatLng(lat, lon);
+            }
+          }
+        }
+      } else {
+        debugPrint(
+          'Google Places error: ${response.statusCode} '
+          '${response.body}',
+        );
+      }
+    } catch (e) {
+      debugPrint('Google Places error: $e');
+    }
   }
 
-  // কক্সবাজার জেলার আনুমানিক ভৌগোলিক সীমা
-  bool isInsideCoxBazar(double lat, double lon) {
-    return lat >= 20.5 &&
-        lat <= 22.5 &&
-        lon >= 91.5 &&
-        lon <= 92.8;
-  }
-
-  // প্রথমে Nominatim দিয়ে খোঁজা
+  // Google-এ না পেলে Nominatim
   try {
     final url = Uri.https(
       'nominatim.openstreetmap.org',
       '/search',
       {
-        'q': '$searchName, Cox\'s Bazar, Bangladesh',
+        'q': '$searchName, Bangladesh',
         'format': 'jsonv2',
-        'limit': '10',
+        'limit': '5',
         'countrycodes': 'bd',
-        'viewbox': '91.5,22.5,92.8,20.5',
-        'bounded': '1',
       },
     );
 
@@ -1447,20 +1474,14 @@ if (locationCoordinates.containsKey(searchKey)) {
     if (response.statusCode == 200) {
       final results = jsonDecode(response.body);
 
-      if (results is List) {
-        for (final item in results) {
-          final lat = double.tryParse(
-            item['lat'].toString(),
-          );
-          final lon = double.tryParse(
-            item['lon'].toString(),
-          );
+      if (results is List && results.isNotEmpty) {
+        final item = results.first;
 
-          if (lat != null &&
-              lon != null &&
-              isInsideCoxBazar(lat, lon)) {
-            return LatLng(lat, lon);
-          }
+        final lat = double.tryParse(item['lat'].toString());
+        final lon = double.tryParse(item['lon'].toString());
+
+        if (lat != null && lon != null) {
+          return LatLng(lat, lon);
         }
       }
     }
@@ -1468,16 +1489,14 @@ if (locationCoordinates.containsKey(searchKey)) {
     debugPrint('Nominatim error: $e');
   }
 
-  // Nominatim-এ না পেলে Photon দিয়ে খোঁজা
+  // Nominatim-এ না পেলে Photon
   try {
     final url = Uri.https(
       'photon.komoot.io',
       '/api/',
       {
-        'q': '$searchName, Cox\'s Bazar, Bangladesh',
-        'limit': '10',
-        'lat': '21.7595',
-        'lon': '92.0776',
+        'q': '$searchName, Bangladesh',
+        'limit': '5',
         'lang': 'en',
       },
     );
@@ -1496,6 +1515,12 @@ if (locationCoordinates.containsKey(searchKey)) {
 
       if (features is List) {
         for (final feature in features) {
+          final properties = feature['properties'];
+
+          if (properties['countrycode'] != 'BD') {
+            continue;
+          }
+
           final coordinates =
               feature['geometry']['coordinates'];
 
@@ -1504,14 +1529,11 @@ if (locationCoordinates.containsKey(searchKey)) {
             final lon = double.tryParse(
               coordinates[0].toString(),
             );
-
             final lat = double.tryParse(
               coordinates[1].toString(),
             );
 
-            if (lat != null &&
-                lon != null &&
-                isInsideCoxBazar(lat, lon)) {
+            if (lat != null && lon != null) {
               return LatLng(lat, lon);
             }
           }
