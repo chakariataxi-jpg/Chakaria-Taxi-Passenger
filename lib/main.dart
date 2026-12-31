@@ -1748,7 +1748,8 @@ Future<LatLng?> searchLocation(String place) async {
           CameraFit.bounds(
             bounds: bounds,
             padding: const EdgeInsets.all(45),
-           );
+           ),
+         );
       });
     } catch (e) {
       debugPrint('Load route error: $e');
