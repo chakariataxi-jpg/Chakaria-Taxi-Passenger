@@ -1546,8 +1546,8 @@ Future<LatLng?> searchLocation(String place) async {
 
   return null;
 }
-
-  // রাস্তার রুট বের করা
+  
+  // Google Routes প্রথমে, OSRM ব্যাকআপ
   Future<void> loadRoute() async {
     if (!mounted) return;
 
@@ -1558,13 +1558,51 @@ Future<LatLng?> searchLocation(String place) async {
       routeDistanceKm = null;
     });
 
+    // Google-এর Encoded Polyline Decode
+    List<LatLng> decodePolyline(String encoded) {
+      final List<LatLng> points = [];
+      int index = 0;
+      int lat = 0;
+      int lng = 0;
+
+      while (index < encoded.length) {
+        int result = 0;
+        int shift = 0;
+        int b;
+
+        do {
+          b = encoded.codeUnitAt(index++) - 63;
+          result |= (b & 0x1f) << shift;
+          shift += 5;
+        } while (b >= 0x20);
+
+        final dlat =
+            (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+        lat += dlat;
+
+        result = 0;
+        shift = 0;
+
+        do {
+          b = encoded.codeUnitAt(index++) - 63;
+          result |= (b & 0x1f) << shift;
+          shift += 5;
+        } while (b >= 0x20);
+
+        final dlng =
+            (result & 1) != 0 ? ~(result >> 1) : (result >> 1);
+        lng += dlng;
+
+        points.add(
+          LatLng(lat / 1e5, lng / 1e5),
+        );
+      }
+
+      return points;
+    }
+
     try {
       final start = await searchLocation(widget.pickup);
-
-      await Future.delayed(
-        const Duration(milliseconds: 1200),
-      );
-
       final end = await searchLocation(widget.destination);
 
       if (!mounted) return;
@@ -1574,53 +1612,121 @@ Future<LatLng?> searchLocation(String place) async {
           pickupPoint = start;
           destinationPoint = end;
           loading = false;
-          mapMessage =
-              'অবস্থান খুঁজে পাওয়া যায়নি। জায়গার নাম যাচাই করুন।';
+          mapMessage = 'অবস্থান খুঁজে পাওয়া যায়নি। জায়গার নাম যাচাই করুন।';
         });
         return;
       }
 
-      // OSRM থেকে রাস্তার রুট নেওয়া
-      final routeUrl = Uri.parse(
-        'https://router.project-osrm.org/route/v1/driving/'
-        '${start.longitude},${start.latitude};'
-        '${end.longitude},${end.latitude}'
-        '?overview=full&geometries=geojson',
-      );
+      List<LatLng> points = [];
+      double? distanceKm;
 
-      final response = await http.get(
-        routeUrl,
-      ).timeout(const Duration(seconds: 30));
+      const googleApiKey =
+          String.fromEnvironment('GOOGLE_PLACES_API_KEY');
 
-      if (response.statusCode != 200) {
-        throw Exception('Route পাওয়া যায়নি');
+      // প্রথমে Google Routes
+      if (googleApiKey.isNotEmpty) {
+        try {
+          final url = Uri.parse(
+            'https://routes.googleapis.com/directions/v2:computeRoutes',
+          );
+
+          final response = await http.post(
+            url,
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Goog-Api-Key': googleApiKey,
+              'X-Goog-FieldMask':
+                  'routes.distanceMeters,routes.duration,'
+                  'routes.polyline.encodedPolyline',
+            },
+            body: jsonEncode({
+              'origin': {
+                'location': {
+                  'latLng': {
+                    'latitude': start.latitude,
+                    'longitude': start.longitude,
+                  },
+                },
+              },
+              'destination': {
+                'location': {
+                  'latLng': {
+                    'latitude': end.latitude,
+                    'longitude': end.longitude,
+                  },
+                },
+              },
+              'travelMode': 'DRIVE',
+              'routingPreference': 'TRAFFIC_UNAWARE',
+              'polylineQuality': 'OVERVIEW',
+              'languageCode': 'bn',
+              'units': 'METRIC',
+            }),
+          ).timeout(const Duration(seconds: 30));
+
+          if (response.statusCode == 200) {
+            final data = jsonDecode(response.body);
+            final routes = data['routes'];
+
+            if (routes is List && routes.isNotEmpty) {
+              final route = routes.first;
+              final encoded =
+                  route['polyline']['encodedPolyline'];
+
+              points = decodePolyline(encoded);
+
+              distanceKm =
+                  (route['distanceMeters'] as num).toDouble() /
+                  1000;
+            }
+          } else {
+            debugPrint(
+              'Google Routes error: ${response.statusCode} '
+              '${response.body}',
+            );
+          }
+        } catch (e) {
+          debugPrint('Google Routes error: $e');
+        }
       }
 
-      final routeData = jsonDecode(response.body);
-
-      if (routeData['routes'] == null ||
-          (routeData['routes'] as List).isEmpty) {
-        throw Exception('কোনো রাস্তা পাওয়া যায়নি');
-      }
-
-      final route = routeData['routes'][0];
-
-      // রাস্তার Coordinates
-      final coordinates =
-          route['geometry']['coordinates'];
-
-      final points = (coordinates as List).map((point) {
-        return LatLng(
-          (point[1] as num).toDouble(),
-          (point[0] as num).toDouble(),
+      // Google ব্যর্থ হলে OSRM
+      if (points.isEmpty || distanceKm == null) {
+        final routeUrl = Uri.parse(
+          'https://router.project-osrm.org/route/v1/driving/'
+          '${start.longitude},${start.latitude};'
+          '${end.longitude},${end.latitude}'
+          '?overview=full&geometries=geojson',
         );
-      }).toList();
 
-      // মিটারের দূরত্বকে কিলোমিটারে রূপান্তর
-      final distanceMeters =
-          (route['distance'] as num).toDouble();
+        final response = await http.get(routeUrl)
+            .timeout(const Duration(seconds: 30));
 
-      final distanceKm = distanceMeters / 1000;
+        if (response.statusCode != 200) {
+          throw Exception('Route পাওয়া যায়নি');
+        }
+
+        final routeData = jsonDecode(response.body);
+        final routes = routeData['routes'];
+
+        if (routes is! List || routes.isEmpty) {
+          throw Exception('কোনো রাস্তা পাওয়া যায়নি');
+        }
+
+        final route = routes.first;
+        final coordinates =
+            route['geometry']['coordinates'] as List;
+
+        points = coordinates.map((point) {
+          return LatLng(
+            (point[1] as num).toDouble(),
+            (point[0] as num).toDouble(),
+          );
+        }).toList();
+
+        distanceKm =
+            (route['distance'] as num).toDouble() / 1000;
+      }
 
       if (!mounted) return;
 
@@ -1632,7 +1738,7 @@ Future<LatLng?> searchLocation(String place) async {
         loading = false;
       });
 
-      // দুই অবস্থান ম্যাপে একসঙ্গে দেখানো
+      // OSM ম্যাপে রুট অনুযায়ী ক্যামেরা
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || routePoints.length < 2) return;
 
@@ -1646,6 +1752,8 @@ Future<LatLng?> searchLocation(String place) async {
         );
       });
     } catch (e) {
+      debugPrint('Load route error: $e');
+
       if (!mounted) return;
 
       setState(() {
