@@ -1748,8 +1748,7 @@ Future<LatLng?> searchLocation(String place) async {
           CameraFit.bounds(
             bounds: bounds,
             padding: const EdgeInsets.all(45),
-          ),
-        );
+           );
       });
     } catch (e) {
       debugPrint('Load route error: $e');
@@ -1778,86 +1777,63 @@ Future<LatLng?> searchLocation(String place) async {
           Expanded(
             child: Stack(
               children: [
-                FlutterMap(
-                  mapController: mapController,
-                  options: const MapOptions(
-                    initialCenter: chakariaLocation,
-                    initialZoom: 12,
+                google_maps.GoogleMap(
+                  initialCameraPosition:
+                      const google_maps.CameraPosition(
+                    target: google_maps.LatLng(
+                      21.7595,
+                      92.0776,
+                    ),
+                    zoom: 12,
                   ),
-
-                  children: [
-                    TileLayer(
-                      urlTemplate:
-                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                      userAgentPackageName:
-                          'com.chakariataxi.passenger',
-                    ),
-
-                    // রাস্তার সবুজ লাইন
-                    if (routePoints.length > 1)
-                      PolylineLayer(
-                        polylines: [
-                          Polyline(
-                            points: routePoints,
-                            strokeWidth: 5,
-                            color: green,
-                          ),
-                        ],
+                  onMapCreated: (controller) {
+                    googleMapController = controller;
+                  },
+                  markers: {
+                    if (pickupPoint != null)
+                      google_maps.Marker(
+                        markerId:
+                            const google_maps.MarkerId('pickup'),
+                        position: google_maps.LatLng(
+                          pickupPoint!.latitude,
+                          pickupPoint!.longitude,
+                        ),
+                        infoWindow:
+                            const google_maps.InfoWindow(
+                          title: 'আপনার অবস্থান',
+                        ),
                       ),
-
-                    // অবস্থান ও গন্তব্যের Marker
-                    MarkerLayer(
-                      markers: [
-                        if (pickupPoint != null)
-                          Marker(
-                            point: pickupPoint!,
-                            width: 120,
-                            height: 65,
-                            child: const Column(
-                              children: [
-                                Icon(
-                                  Icons.my_location,
-                                  color: Colors.green,
-                                  size: 35,
-                                ),
-                                Text(
-                                  'আপনার অবস্থান',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
-                                    backgroundColor: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                        if (destinationPoint != null)
-                          Marker(
-                            point: destinationPoint!,
-                            width: 100,
-                            height: 65,
-                            child: const Column(
-                              children: [
-                                Icon(
-                                  Icons.location_on,
-                                  color: Colors.red,
-                                  size: 38,
-                                ),
-                                Text(
-                                  'গন্তব্য',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.bold,
-                                    backgroundColor: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
+                    if (destinationPoint != null)
+                      google_maps.Marker(
+                        markerId:
+                            const google_maps.MarkerId('destination'),
+                        position: google_maps.LatLng(
+                          destinationPoint!.latitude,
+                          destinationPoint!.longitude,
+                        ),
+                        infoWindow:
+                            const google_maps.InfoWindow(
+                          title: 'গন্তব্য',
+                        ),
+                      ),
+                  },
+                  polylines: {
+                    if (routePoints.length > 1)
+                      google_maps.Polyline(
+                        polylineId:
+                            const google_maps.PolylineId('route'),
+                        points: routePoints.map((point) {
+                          return google_maps.LatLng(
+                            point.latitude,
+                            point.longitude,
+                          );
+                        }).toList(),
+                        color: green,
+                        width: 5,
+                      ),
+                  },
+                  myLocationButtonEnabled: true,
+                  zoomControlsEnabled: true,
                 ),
 
                 // Loading
