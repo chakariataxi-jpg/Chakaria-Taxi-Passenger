@@ -1949,9 +1949,10 @@ Future<LatLng?> searchLocation(String place) async {
                     openPage(
                       context,
                       VehiclePage(
-                        pickup: widget.pickup,
-                        destination: widget.destination,
-                      ),
+                       pickup: widget.pickup,
+                       destination: widget.destination,
+                       distanceKm: routeDistanceKm ?? 0,
+                      )
                     );
                   },
                   child: const Text('গাড়ি নির্বাচন'),
@@ -1968,11 +1969,13 @@ Future<LatLng?> searchLocation(String place) async {
 class VehiclePage extends StatelessWidget {
   final String pickup;
   final String destination;
+  final double distanceKm;
 
   const VehiclePage({
     super.key,
     required this.pickup,
     required this.destination,
+    required this.distanceKm,
   });
 
   @override
@@ -1989,7 +1992,11 @@ class VehiclePage extends StatelessWidget {
         ),
       );
 
-  Widget vehicleTile(BuildContext context, String name, IconData icon) {
+  Widget vehicleTile(
+    BuildContext context,
+    String name,
+    IconData icon,
+  ) {
     return Card(
       child: ListTile(
         leading: Icon(icon, color: green, size: 32),
@@ -2001,6 +2008,7 @@ class VehiclePage extends StatelessWidget {
             pickup: pickup,
             destination: destination,
             vehicle: name,
+            distanceKm: distanceKm,
           ),
         ),
       ),
@@ -2012,47 +2020,75 @@ class FarePage extends StatelessWidget {
   final String pickup;
   final String destination;
   final String vehicle;
+  final double distanceKm;
 
   const FarePage({
     super.key,
     required this.pickup,
     required this.destination,
     required this.vehicle,
+    required this.distanceKm,
   });
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('ভাড়ার বিবরণ')),
-        body: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Icon(Icons.receipt_long, size: 65, color: green),
-              const SizedBox(height: 20),
-              Text('বর্তমান অবস্থান: $pickup'),
-              const SizedBox(height: 12),
-              Text('গন্তব্য: $destination'),
-              const SizedBox(height: 12),
-              Text('যানবাহন: $vehicle'),
-              const SizedBox(height: 20),
-              const Text('আনুমানিক ভাড়া পরবর্তীতে যুক্ত করা হবে।'),
-              const Spacer(),
-              FilledButton(
-                onPressed: () => openPage(
-                  context,
-                  PaymentPage(
-                    pickup: pickup,
-                    destination: destination,
-                    vehicle: vehicle,
-                  ),
-                ),
-                child: const Text('পেমেন্ট নির্বাচন'),
+  Widget build(BuildContext context) {
+    final double perKmRate = vehicle == 'CNG' ? 30 : 0;
+    final double baseFare = distanceKm * perKmRate;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ভাড়ার বিবরণ'),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Icon(
+              Icons.receipt_long,
+              size: 65,
+              color: green,
+            ),
+            const SizedBox(height: 20),
+            Text('বর্তমান অবস্থান: $pickup'),
+            const SizedBox(height: 12),
+            Text('গন্তব্য: $destination'),
+            const SizedBox(height: 12),
+            Text('যানবাহন: $vehicle'),
+            const SizedBox(height: 12),
+            Text(
+              'দূরত্ব: ${distanceKm.toStringAsFixed(2)} কিলোমিটার',
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'প্রতি কিলোমিটার: ${perKmRate.toStringAsFixed(0)} টাকা',
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'আনুমানিক ভাড়া: ${baseFare.toStringAsFixed(0)} টাকা',
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: green,
               ),
-            ],
-          ),
+            ),
+            const Spacer(),
+            FilledButton(
+              onPressed: () => openPage(
+                context,
+                PaymentPage(
+                  pickup: pickup,
+                  destination: destination,
+                  vehicle: vehicle,
+                ),
+              ),
+              child: const Text('পেমেন্ট নির্বাচন'),
+            ),
+          ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 class PaymentPage extends StatelessWidget {
